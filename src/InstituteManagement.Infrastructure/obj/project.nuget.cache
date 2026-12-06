@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dgSpecHash": "14MXS0EcOpQ=",
+  "success": true,
+  "projectFilePath": "d:\\hti\\src\\InstituteManagement.Infrastructure\\InstituteManagement.Infrastructure.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Joo\\.nuget\\packages\\fluentvalidation\\12.2.0\\fluentvalidation.12.2.0.nupkg.sha512",
+    "C:\\Users\\Joo\\.nuget\\packages\\fluentvalidation.dependencyinjectionextensions\\12.2.0\\fluentvalidation.dependencyinjectionextensions.12.2.0.nupkg.sha512",
+    "C:\\Users\\Joo\\.nuget\\packages\\microsoft.entityframeworkcore.tools\\11.0.0\\microsoft.entityframeworkcore.tools.11.0.0.nupkg.sha512",
+    "C:\\Users\\Joo\\.nuget\\packages\\microsoft.extensions.dependencyinjection.abstractions\\2.1.0\\microsoft.extensions.dependencyinjection.abstractions.2.1.0.nupkg.sha512"
+  ],
+  "logs": []
+}
