@@ -1,0 +1,55 @@
+@typeparam TItem
+
+<div class="hti-card p-3">
+    @if (Toolbar is not null)
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            @Toolbar
+        </div>
+    }
+
+    @if (IsLoading)
+    {
+        <LoadingSpinner />
+    }
+    else if (Items is null || !Items.Any())
+    {
+        <EmptyState Title="@EmptyTitle" Description="@EmptyDescription" />
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table hti-table hti-table-hover align-middle">
+                <thead>
+                    <tr>
+                        @HeaderTemplate
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Items)
+                    {
+                        <tr>
+                            @RowTemplate(item)
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (Footer is not null)
+    {
+        @Footer
+    }
+</div>
+
+@code {
+    [Parameter] public IEnumerable<TItem>? Items { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string EmptyTitle { get; set; } = "لا توجد سجلات مطابقة";
+    [Parameter] public string? EmptyDescription { get; set; }
+    [Parameter] public RenderFragment? Toolbar { get; set; }
+    [Parameter, EditorRequired] public RenderFragment HeaderTemplate { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TItem> RowTemplate { get; set; } = default!;
+    [Parameter] public RenderFragment? Footer { get; set; }
+}

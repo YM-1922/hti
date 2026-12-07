@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "d:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj": {}
+    "D:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj": {}
   },
   "projects": {
-    "d:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj": {
+    "D:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "d:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj",
+        "projectUniqueName": "D:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj",
         "projectName": "InstituteManagement.Domain",
-        "projectPath": "d:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj",
-        "packagesPath": "C:\\Users\\Joo\\.gemini\\antigravity\\brain\\e38784d5-48b1-4571-99c6-e75712785b92\\scratch\\dotnet\\.nuget\\packages\\",
-        "outputPath": "d:\\hti\\src\\InstituteManagement.Domain\\obj\\",
+        "projectPath": "D:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj",
+        "packagesPath": "C:\\Users\\Joo\\.nuget\\packages\\",
+        "outputPath": "D:\\hti\\src\\InstituteManagement.Domain\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\Joo\\.gemini\\antigravity\\brain\\e38784d5-48b1-4571-99c6-e75712785b92\\scratch\\appdata\\NuGet\\NuGet.Config"
+          "C:\\Users\\Joo\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"

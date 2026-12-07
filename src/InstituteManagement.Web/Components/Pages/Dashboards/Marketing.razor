@@ -1,0 +1,120 @@
+@page "/marketing"
+@attribute [Authorize(Policy = AppPolicies.MarketingAccess)]
+@inject ICampusOperationsService CampusService
+@inject ToastService ToastSvc
+
+<PageTitle>التسويق | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة التسويق والحملات"
+            Description="الحملات التسويقية، الإعلانات، متابعة المتقدمين والعملاء المحتملين — رئيس الإدارة: عبد الفتاح رجائي"
+            Icon="bi-graph-up-arrow"
+            Breadcrumbs="@(new() { new("التسويق") })">
+    <Actions>
+        <button class="btn btn-primary btn-sm" @onclick="OpenNewModal"><i class="bi bi-plus-lg me-1"></i> حملة تسويقية جديدة</button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><StatCard Title="إجمالي الحملات" Value="@_campaigns.Count.ToString()" Icon="bi-megaphone" /></div>
+    <div class="col-md-4"><StatCard Title="إجمالي الميزانيات" Value="@($"{_campaigns.Sum(c => c.Budget):N0} ج.م")" Icon="bi-wallet2" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-md-4"><StatCard Title="إجمالي العملاء المحتملين (Leads)" Value="@_campaigns.Sum(c => c.LeadsCount).ToString()" Icon="bi-person-lines-fill" IconBgClass="bg-success-subtle text-success" ValueClass="text-success" /></div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <FilterPanel>
+            <div class="col-md-8"><SearchBar @bind-Value="_search" Placeholder="بحث باسم الحملة أو القناة..." /></div>
+        </FilterPanel>
+        <DataTable TItem="MarketingCampaignDto" Items="FilteredCampaigns" IsLoading="_loading" EmptyTitle="لا توجد حملات تسويقية مسجلة">
+            <HeaderTemplate><th>اسم الحملة</th><th>القناة</th><th>الميزانية</th><th>المتقدمون</th><th>البدء</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+            <RowTemplate Context="c">
+                <td class="fw-semibold">@c.CampaignName</td><td>@c.Channel</td><td>@c.Budget.ToString("N0") ج.م</td>
+                <td class="fw-bold text-success">@c.LeadsCount</td><td>@c.StartDate.ToString("yyyy-MM-dd")</td>
+                <td><span class="badge bg-primary-subtle text-primary">@c.Status</span></td>
+                <td>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-primary" @onclick="() => EditCampaign(c)"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-outline-danger" @onclick="() => _deleteTarget = c"><i class="bi bi-trash"></i></button>
+                    </div>
+                </td>
+            </RowTemplate>
+        </DataTable>
+    </div>
+    <div class="col-lg-4">
+        <ChartWidget Title="المتقدمين حسب الحملة" ChartType="bar"
+                     Items="@(_campaigns.Take(6).Select(c => new ChartWidget.ChartItem(c.CampaignName, c.LeadsCount)).ToList())" />
+    </div>
+</div>
+
+<Modal IsOpen="_showModal" Title="@(_newItem.CampaignId == 0 ? "إضافة حملة تسويقية" : "تعديل الحملة التسويقية")" SizeClass="modal-md" OnClose="() => _showModal = false">
+    <ChildContent>
+        <FormField Label="اسم الحملة" Required="true"><input class="form-control" @bind="_newItem.CampaignName" /></FormField>
+        <FormField Label="القناة"><input class="form-control" placeholder="Social Media / معارض / مدارس" @bind="_newItem.Channel" /></FormField>
+        <div class="row g-2">
+            <div class="col-6"><FormField Label="الميزانية"><input type="number" class="form-control" @bind="_newItem.Budget" /></FormField></div>
+            <div class="col-6"><FormField Label="عدد المتقدمين (Leads)"><input type="number" class="form-control" @bind="_newItem.LeadsCount" /></FormField></div>
+            <div class="col-6"><FormField Label="تاريخ البدء"><input type="date" class="form-control" @bind="_newItem.StartDate" /></FormField></div>
+            <div class="col-6"><FormField Label="الحالة">
+                <select class="form-select" @bind="_newItem.Status">
+                    <option value="Active">نشطة (Active)</option><option value="Completed">مكتملة</option><option value="Paused">متوقفة</option>
+                </select>
+            </FormField></div>
+        </div>
+        <FormField Label="ملاحظات"><textarea class="form-control" rows="2" @bind="_newItem.Notes"></textarea></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveAsync">حفظ الحملة</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_deleteTarget is not null" Title="حذف حملة تسويقية"
+               Message="@($"هل تريد حذف حملة ({_deleteTarget?.CampaignName})؟")" ConfirmText="حذف"
+               OnConfirm="ConfirmDeleteAsync" OnCancel="() => _deleteTarget = null" />
+
+@code {
+    private bool _loading = true;
+    private bool _showModal;
+    private string? _search;
+    private MarketingCampaignDto? _deleteTarget;
+    private List<MarketingCampaignDto> _campaigns = new();
+    private MarketingCampaignDto _newItem = new() { Channel = "Social Media", Status = "Active" };
+
+    private IEnumerable<MarketingCampaignDto> FilteredCampaigns => string.IsNullOrWhiteSpace(_search)
+        ? _campaigns
+        : _campaigns.Where(c => c.CampaignName.Contains(_search, StringComparison.OrdinalIgnoreCase) || c.Channel.Contains(_search, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _campaigns = await CampusService.GetCampaignsAsync();
+        _loading = false;
+    }
+
+    private void OpenNewModal() { _newItem = new() { Channel = "Social Media", Status = "Active" }; _showModal = true; }
+    private void EditCampaign(MarketingCampaignDto c)
+    {
+        _newItem = new() { CampaignId = c.CampaignId, CampaignName = c.CampaignName, Channel = c.Channel, Budget = c.Budget, LeadsCount = c.LeadsCount, StartDate = c.StartDate, EndDate = c.EndDate, Status = c.Status, Notes = c.Notes };
+        _showModal = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newItem.CampaignName)) return;
+        await CampusService.SaveCampaignAsync(_newItem);
+        _showModal = false;
+        ToastSvc.ShowSuccess("تم حفظ الحملة التسويقية.");
+        await LoadAsync();
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        await CampusService.DeleteCampaignAsync(_deleteTarget.CampaignId);
+        _deleteTarget = null;
+        ToastSvc.ShowSuccess("تم حذف الحملة.");
+        await LoadAsync();
+    }
+}

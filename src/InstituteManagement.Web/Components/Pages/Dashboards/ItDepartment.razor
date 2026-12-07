@@ -1,0 +1,154 @@
+@page "/it-department"
+@attribute [Authorize(Policy = AppPolicies.ItDepartmentAccess)]
+@inject ICampusOperationsService CampusService
+@inject ToastService ToastSvc
+
+<PageTitle>تكنولوجيا المعلومات | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة تكنولوجيا المعلومات (IT Department)"
+            Description="تذاكر الدعم الفني، الأصول والأجهزة، والشبكات والأنظمة"
+            Icon="bi-hdd-network-fill"
+            Breadcrumbs="@(new() { new("تكنولوجيا المعلومات") })">
+    <Actions>
+        <button class="btn btn-outline-primary btn-sm" @onclick="OpenNewAssetModal"><i class="bi bi-pc me-1"></i> تسجيل أصل تقني</button>
+        <button class="btn btn-primary btn-sm" @onclick="OpenNewTicketModal"><i class="bi bi-ticket-perforated me-1"></i> فتح تذكرة دعم</button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><StatCard Title="إجمالي التذاكر" Value="@_tickets.Count.ToString()" Icon="bi-ticket-detailed" /></div>
+    <div class="col-md-4"><StatCard Title="تذاكر مفتوحة" Value="@_tickets.Count(t => t.Status == "Open" || t.Status == "InProgress").ToString()" Icon="bi-exclamation-circle" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
+    <div class="col-md-4"><StatCard Title="الأصول التقنية" Value="@_assets.Count.ToString()" Icon="bi-hdd-stack" IconBgClass="bg-info-subtle text-info" /></div>
+</div>
+
+<FilterPanel>
+    <div class="col-md-6"><SearchBar @bind-Value="_search" Placeholder="بحث في التذاكر أو الأجهزة..." /></div>
+</FilterPanel>
+
+<div class="d-flex flex-column gap-3">
+    <DataTable TItem="SupportTicketDto" Items="FilteredTickets" IsLoading="_loading" EmptyTitle="لا توجد تذاكر دعم فني">
+        <Toolbar><h6 class="fw-bold mb-0">تذاكر الدعم الفني</h6></Toolbar>
+        <HeaderTemplate><th>الكود</th><th>العنوان</th><th>التصنيف</th><th>الأولوية</th><th>الإدارة</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+        <RowTemplate Context="t">
+            <td class="fw-bold">@t.TicketCode</td><td>@t.Title</td><td>@t.Category</td><td>@t.Priority</td><td>@(t.DepartmentName ?? "-")</td>
+            <td><span class="badge @(t.Status == "Resolved" ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning")">@t.Status</span></td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    @if (t.Status != "Resolved") { <button class="btn btn-outline-success" @onclick="() => ResolveTicketAsync(t)">حل</button> }
+                    <button class="btn btn-outline-primary" @onclick="() => EditTicket(t)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف تذكرة", $"هل تريد حذف التذكرة {t.TicketCode}؟", () => CampusService.DeleteSupportTicketAsync(t.TicketId))'><i class="bi bi-trash"></i></button>
+                </div>
+            </td>
+        </RowTemplate>
+    </DataTable>
+
+    <DataTable TItem="ItAssetDto" Items="FilteredAssets" IsLoading="_loading" EmptyTitle="لا توجد أصول تقنية مسجلة">
+        <Toolbar><h6 class="fw-bold mb-0">سجل الأجهزة والأنظمة</h6></Toolbar>
+        <HeaderTemplate><th>الجهاز</th><th>النوع</th><th>السيريال</th><th>الموقع</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+        <RowTemplate Context="a">
+            <td class="fw-semibold">@a.AssetName</td><td>@a.AssetType</td><td>@(a.SerialNumber ?? "-")</td><td>@a.AssignedLocation</td><td>@a.Status</td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" @onclick="() => EditAsset(a)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف أصل تقني", $"هل تريد حذف {a.AssetName}؟", () => CampusService.DeleteItAssetAsync(a.AssetId))'><i class="bi bi-trash"></i></button>
+                </div>
+            </td>
+        </RowTemplate>
+    </DataTable>
+</div>
+
+<Modal IsOpen="_showTicketModal" Title="@(_newTicket.TicketId == 0 ? "فتح تذكرة دعم فني" : "تعديل التذكرة")" SizeClass="modal-md" OnClose="() => _showTicketModal = false">
+    <ChildContent>
+        <FormField Label="عنوان المشكلة" Required="true"><input class="form-control" @bind="_newTicket.Title" /></FormField>
+        <div class="row g-2">
+            <div class="col-6"><FormField Label="التصنيف">
+                <select class="form-select" @bind="_newTicket.Category">
+                    <option value="Network">شبكات وإنترنت</option><option value="Hardware">أجهزة وصيانة</option><option value="Software">أنظمة وبرامج</option>
+                </select>
+            </FormField></div>
+            <div class="col-6"><FormField Label="الأولوية">
+                <select class="form-select" @bind="_newTicket.Priority">
+                    <option value="Low">منخفضة</option><option value="Medium">متوسطة</option><option value="High">عالية</option>
+                </select>
+            </FormField></div>
+        </div>
+        <FormField Label="الإدارة الطالبة"><input class="form-control" @bind="_newTicket.DepartmentName" /></FormField>
+        <FormField Label="الحالة">
+            <select class="form-select" @bind="_newTicket.Status">
+                <option value="Open">مفتوحة</option><option value="InProgress">قيد التنفيذ</option><option value="Resolved">محلولة</option>
+            </select>
+        </FormField>
+        <FormField Label="الوصف"><textarea class="form-control" rows="2" @bind="_newTicket.Description"></textarea></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showTicketModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveTicketAsync">حفظ التذكرة</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showAssetModal" Title="@(_newAsset.AssetId == 0 ? "تسجيل أصل تقني" : "تعديل بيانات الأصل التقني")" SizeClass="modal-md" OnClose="() => _showAssetModal = false">
+    <ChildContent>
+        <FormField Label="اسم الجهاز" Required="true"><input class="form-control" @bind="_newAsset.AssetName" /></FormField>
+        <FormField Label="النوع"><input class="form-control" placeholder="Server / Switch / PC" @bind="_newAsset.AssetType" /></FormField>
+        <FormField Label="الرقم التسلسلي"><input class="form-control" @bind="_newAsset.SerialNumber" /></FormField>
+        <FormField Label="الموقع"><input class="form-control" @bind="_newAsset.AssignedLocation" /></FormField>
+        <FormField Label="الحالة">
+            <select class="form-select" @bind="_newAsset.Status">
+                <option value="Operational">يعمل (Operational)</option><option value="Maintenance">تحت الصيانة</option><option value="Retired">تالف/مستبعد</option>
+            </select>
+        </FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showAssetModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveAssetAsync">حفظ الأصل</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_confirmAction is not null" Title="@_confirmTitle" Message="@_confirmMessage" ConfirmText="حذف"
+               OnConfirm="ExecuteConfirmAsync" OnCancel="() => _confirmAction = null" />
+
+@code {
+    private bool _loading = true;
+    private bool _showTicketModal;
+    private bool _showAssetModal;
+    private string? _search;
+    private string _confirmTitle = "";
+    private string _confirmMessage = "";
+    private Func<Task>? _confirmAction;
+
+    private List<SupportTicketDto> _tickets = new();
+    private List<ItAssetDto> _assets = new();
+    private SupportTicketDto _newTicket = new() { Category = "Software", Priority = "Medium", Status = "Open" };
+    private ItAssetDto _newAsset = new() { AssetType = "Workstation", Status = "Operational" };
+
+    private IEnumerable<SupportTicketDto> FilteredTickets => string.IsNullOrWhiteSpace(_search) ? _tickets : _tickets.Where(t => t.Title.Contains(_search, StringComparison.OrdinalIgnoreCase) || t.TicketCode.Contains(_search, StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<ItAssetDto> FilteredAssets => string.IsNullOrWhiteSpace(_search) ? _assets : _assets.Where(a => a.AssetName.Contains(_search, StringComparison.OrdinalIgnoreCase) || (a.AssignedLocation != null && a.AssignedLocation.Contains(_search, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _tickets = await CampusService.GetSupportTicketsAsync();
+        _assets = await CampusService.GetItAssetsAsync();
+        _loading = false;
+    }
+
+    private void AskConfirm(string title, string message, Func<Task> action) { _confirmTitle = title; _confirmMessage = message; _confirmAction = action; }
+    private async Task ExecuteConfirmAsync()
+    {
+        if (_confirmAction is null) return;
+        await _confirmAction();
+        _confirmAction = null;
+        ToastSvc.ShowSuccess("تم الحذف بنجاح.");
+        await LoadAsync();
+    }
+
+    private void OpenNewTicketModal() { _newTicket = new() { Category = "Software", Priority = "Medium", Status = "Open" }; _showTicketModal = true; }
+    private void EditTicket(SupportTicketDto t) { _newTicket = new() { TicketId = t.TicketId, TicketCode = t.TicketCode, Title = t.Title, Category = t.Category, Priority = t.Priority, Status = t.Status, DepartmentName = t.DepartmentName, Description = t.Description }; _showTicketModal = true; }
+    private async Task SaveTicketAsync() { if (string.IsNullOrWhiteSpace(_newTicket.Title)) return; await CampusService.SaveSupportTicketAsync(_newTicket); _showTicketModal = false; ToastSvc.ShowSuccess("تم حفظ تذكرة الدعم الفني."); await LoadAsync(); }
+    private async Task ResolveTicketAsync(SupportTicketDto t) { t.Status = "Resolved"; await CampusService.SaveSupportTicketAsync(t); ToastSvc.ShowSuccess("تم حل التذكرة."); await LoadAsync(); }
+    private void OpenNewAssetModal() { _newAsset = new() { AssetType = "Workstation", Status = "Operational" }; _showAssetModal = true; }
+    private void EditAsset(ItAssetDto a) { _newAsset = new() { AssetId = a.AssetId, AssetName = a.AssetName, AssetType = a.AssetType, SerialNumber = a.SerialNumber, AssignedLocation = a.AssignedLocation, Status = a.Status }; _showAssetModal = true; }
+    private async Task SaveAssetAsync() { if (string.IsNullOrWhiteSpace(_newAsset.AssetName)) return; await CampusService.SaveItAssetAsync(_newAsset); _showAssetModal = false; ToastSvc.ShowSuccess("تم حفظ الأصل التقني."); await LoadAsync(); }
+}

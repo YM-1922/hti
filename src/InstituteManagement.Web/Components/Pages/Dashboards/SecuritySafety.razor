@@ -1,0 +1,178 @@
+@page "/security"
+@attribute [Authorize(Policy = AppPolicies.SecurityAccess)]
+@inject ISecurityService SecurityService
+@inject ToastService ToastSvc
+
+<PageTitle>الأمن والسلامة | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة الأمن والسلامة"
+            Description="أفراد الأمن والورديات، سجل الزوار، البلاغات والحوادث الأمنية"
+            Icon="bi-shield-check"
+            Breadcrumbs="@(new() { new("الأمن والسلامة") })">
+    <Actions>
+        <button class="btn btn-outline-danger btn-sm" @onclick="() => { _newIncident = new() { Severity = _defaultSeverity, ResolutionStatus = _defaultResStatus }; _showIncidentModal = true; }"><i class="bi bi-exclamation-triangle me-1"></i> تسجيل بلاغ</button>
+        <button class="btn btn-outline-primary btn-sm" @onclick="() => { _newStaff = new() { EmploymentStatus = _defaultEmpStatus }; _showStaffModal = true; }"><i class="bi bi-person-plus me-1"></i> إضافة فرد أمن</button>
+        <button class="btn btn-primary btn-sm" @onclick="() => _showVisitorModal = true"><i class="bi bi-door-open me-1"></i> تسجيل زائر</button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><StatCard Title="أفراد الأمن النشطون" Value="@_staff.Count(s => s.EmploymentStatus == "Active").ToString()" Icon="bi-person-badge" /></div>
+    <div class="col-md-4"><StatCard Title="زوار داخل الحرم حالياً" Value="@_visitors.Count(v => v.CheckOut == null).ToString()" Icon="bi-people-fill" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-md-4"><StatCard Title="حوادث مفتوحة" Value="@_incidents.Count(i => i.ResolutionStatus == "Open").ToString()" Icon="bi-shield-exclamation" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
+</div>
+
+<FilterPanel>
+    <div class="col-md-6"><SearchBar @bind-Value="_search" Placeholder="بحث في الزوار أو البلاغات أو أفراد الأمن..." /></div>
+</FilterPanel>
+
+<div class="d-flex flex-column gap-3">
+    <DataTable TItem="VisitorLogDto" Items="FilteredVisitors" IsLoading="_loading" EmptyTitle="لا توجد سجلات زوار">
+        <Toolbar><h6 class="fw-bold mb-0">سجل الزوار</h6></Toolbar>
+        <HeaderTemplate><th>الاسم</th><th>الغرض</th><th>الإدارة</th><th>الدخول</th><th>الخروج</th><th>إجراء</th></HeaderTemplate>
+        <RowTemplate Context="v">
+            <td class="fw-semibold">@v.VisitorName</td><td>@v.Purpose</td><td>@v.VisitedDepartment</td>
+            <td>@v.CheckIn.ToLocalTime().ToString("MM-dd HH:mm")</td>
+            <td>@(v.CheckOut?.ToLocalTime().ToString("MM-dd HH:mm") ?? "داخل المعهد")</td>
+            <td>@if (v.CheckOut is null) { <button class="btn btn-outline-secondary btn-sm" @onclick="() => CheckOutAsync(v.VisitorId)">تسجيل خروج</button> }</td>
+        </RowTemplate>
+    </DataTable>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <DataTable TItem="SecurityIncidentDto" Items="FilteredIncidents" IsLoading="_loading" EmptyTitle="لا توجد حوادث أمنية">
+                <Toolbar><h6 class="fw-bold mb-0">الحوادث وتقارير السلامة</h6></Toolbar>
+                <HeaderTemplate><th>البلاغ</th><th>الخطورة</th><th>الموقع</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="i">
+                    <td>@i.Title</td><td>@i.Severity</td><td>@i.Location</td><td>@i.ResolutionStatus</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            @if (i.ResolutionStatus == "Open") { <button class="btn btn-outline-success" @onclick="() => CloseIncidentAsync(i)">إغلاق</button> }
+                            <button class="btn btn-outline-primary" @onclick="() => EditIncident(i)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف بلاغ أمني", $"هل تريد حذف البلاغ ({i.Title})؟", () => SecurityService.DeleteIncidentAsync(i.IncidentId))'><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+        <div class="col-lg-6">
+            <DataTable TItem="SecurityStaffDto" Items="_staff" IsLoading="_loading" EmptyTitle="لا يوجد أفراد أمن مسجلون">
+                <Toolbar><h6 class="fw-bold mb-0">طاقم الأمن</h6></Toolbar>
+                <HeaderTemplate><th>الاسم</th><th>البوابة</th><th>الوردية</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="s">
+                    <td>@s.Name</td><td>@s.AssignedGate</td><td>@s.Shift</td><td>@s.EmploymentStatus</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditStaff(s)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف فرد أمن", $"هل تريد حذف {s.Name}؟", () => SecurityService.DeleteSecurityStaffAsync(s.SecurityId))'><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+</div>
+
+<Modal IsOpen="_showVisitorModal" Title="تسجيل دخول زائر" SizeClass="modal-md" OnClose="() => _showVisitorModal = false">
+    <ChildContent>
+        <FormField Label="اسم الزائر" Required="true"><input class="form-control" @bind="_newVisitor.VisitorName" /></FormField>
+        <FormField Label="الرقم القومي"><input class="form-control" @bind="_newVisitor.NationalId" /></FormField>
+        <FormField Label="سبب الزيارة" Required="true"><input class="form-control" @bind="_newVisitor.Purpose" /></FormField>
+        <FormField Label="الإدارة المقصودة"><input class="form-control" @bind="_newVisitor.VisitedDepartment" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showVisitorModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="CheckInVisitorAsync">تسجيل الدخول</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showIncidentModal" Title="@(_newIncident.IncidentId == 0 ? "تسجيل بلاغ أو حادث أمني" : "تعديل البلاغ الأمني")" SizeClass="modal-md" OnClose="() => _showIncidentModal = false">
+    <ChildContent>
+        <FormField Label="عنوان البلاغ" Required="true"><input class="form-control" @bind="_newIncident.Title" /></FormField>
+        <FormField Label="الخطورة">
+            <select class="form-select" @bind="_newIncident.Severity">
+                <option value="Low">منخفض</option><option value="Medium">متوسط</option><option value="High">عالي</option>
+            </select>
+        </FormField>
+        <FormField Label="الموقع"><input class="form-control" @bind="_newIncident.Location" /></FormField>
+        <FormField Label="الوصف"><textarea class="form-control" rows="2" @bind="_newIncident.Description"></textarea></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showIncidentModal = false">إلغاء</button>
+        <button class="btn btn-danger btn-sm" @onclick="SaveIncidentAsync">حفظ البلاغ</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showStaffModal" Title="@(_newStaff.SecurityId == 0 ? "إضافة فرد أمن" : "تعديل بيانات فرد الأمن")" SizeClass="modal-md" OnClose="() => _showStaffModal = false">
+    <ChildContent>
+        <FormField Label="الاسم" Required="true"><input class="form-control" @bind="_newStaff.Name" /></FormField>
+        <FormField Label="البوابة"><input class="form-control" @bind="_newStaff.AssignedGate" /></FormField>
+        <FormField Label="الوردية"><input class="form-control" @bind="_newStaff.Shift" /></FormField>
+        <FormField Label="الهاتف"><input class="form-control" @bind="_newStaff.Phone" /></FormField>
+        <FormField Label="الحالة">
+            <select class="form-select" @bind="_newStaff.EmploymentStatus">
+                <option value="Active">نشط (Active)</option><option value="Inactive">غير نشط</option>
+            </select>
+        </FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showStaffModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveStaffAsync">حفظ</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_confirmAction is not null" Title="@_confirmTitle" Message="@_confirmMessage" ConfirmText="حذف"
+               OnConfirm="ExecuteConfirmAsync" OnCancel="() => _confirmAction = null" />
+
+@code {
+    private const string _defaultSeverity = "Low";
+    private const string _defaultResStatus = "Open";
+    private const string _defaultEmpStatus = "Active";
+    private bool _loading = true;
+    private bool _showVisitorModal;
+    private bool _showIncidentModal;
+    private bool _showStaffModal;
+    private string? _search;
+    private string _confirmTitle = "";
+    private string _confirmMessage = "";
+    private Func<Task>? _confirmAction;
+
+    private List<SecurityStaffDto> _staff = new();
+    private List<SecurityIncidentDto> _incidents = new();
+    private List<VisitorLogDto> _visitors = new();
+    private VisitorLogDto _newVisitor = new();
+    private SecurityIncidentDto _newIncident = new() { Severity = "Low", ResolutionStatus = "Open" };
+    private SecurityStaffDto _newStaff = new() { EmploymentStatus = "Active" };
+
+    private IEnumerable<VisitorLogDto> FilteredVisitors => string.IsNullOrWhiteSpace(_search) ? _visitors : _visitors.Where(v => v.VisitorName.Contains(_search, StringComparison.OrdinalIgnoreCase) || v.Purpose.Contains(_search, StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<SecurityIncidentDto> FilteredIncidents => string.IsNullOrWhiteSpace(_search) ? _incidents : _incidents.Where(i => i.Title.Contains(_search, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _staff = await SecurityService.GetSecurityStaffAsync();
+        _incidents = await SecurityService.GetIncidentsAsync();
+        _visitors = await SecurityService.GetVisitorLogsAsync();
+        _loading = false;
+    }
+
+    private void AskConfirm(string title, string message, Func<Task> action) { _confirmTitle = title; _confirmMessage = message; _confirmAction = action; }
+    private async Task ExecuteConfirmAsync()
+    {
+        if (_confirmAction is null) return;
+        await _confirmAction();
+        _confirmAction = null;
+        ToastSvc.ShowSuccess("تم الحذف بنجاح.");
+        await LoadAsync();
+    }
+
+    private async Task CheckInVisitorAsync() { if (string.IsNullOrWhiteSpace(_newVisitor.VisitorName)) return; await SecurityService.CheckInVisitorAsync(_newVisitor); _newVisitor = new(); _showVisitorModal = false; ToastSvc.ShowSuccess("تم تسجيل دخول الزائر."); await LoadAsync(); }
+    private async Task CheckOutAsync(int id) { await SecurityService.CheckOutVisitorAsync(id); ToastSvc.ShowInfo("تم تسجيل خروج الزائر."); await LoadAsync(); }
+    private void EditIncident(SecurityIncidentDto inc) { _newIncident = new() { IncidentId = inc.IncidentId, SecurityId = inc.SecurityId, Title = inc.Title, Severity = inc.Severity, Location = inc.Location, Description = inc.Description, ResolutionStatus = inc.ResolutionStatus }; _showIncidentModal = true; }
+    private async Task SaveIncidentAsync() { if (string.IsNullOrWhiteSpace(_newIncident.Title)) return; await SecurityService.SaveIncidentAsync(_newIncident); _newIncident = new() { Severity = "Low", ResolutionStatus = "Open" }; _showIncidentModal = false; ToastSvc.ShowWarning("تم حفظ البلاغ الأمني."); await LoadAsync(); }
+    private async Task CloseIncidentAsync(SecurityIncidentDto inc) { inc.ResolutionStatus = "Resolved"; await SecurityService.SaveIncidentAsync(inc); ToastSvc.ShowSuccess("تم إغلاق البلاغ."); await LoadAsync(); }
+    private void EditStaff(SecurityStaffDto s) { _newStaff = new() { SecurityId = s.SecurityId, Name = s.Name, Phone = s.Phone, AssignedGate = s.AssignedGate, Shift = s.Shift, Salary = s.Salary, EmploymentStatus = s.EmploymentStatus }; _showStaffModal = true; }
+    private async Task SaveStaffAsync() { if (string.IsNullOrWhiteSpace(_newStaff.Name)) return; await SecurityService.SaveSecurityStaffAsync(_newStaff); _newStaff = new() { EmploymentStatus = "Active" }; _showStaffModal = false; ToastSvc.ShowSuccess("تم حفظ بيانات فرد الأمن."); await LoadAsync(); }
+}

@@ -1,0 +1,178 @@
+@page "/dean"
+@attribute [Authorize(Policy = AppPolicies.LeadershipAccess)]
+@inject IDashboardService DashboardService
+@inject IExamControlService ExamService
+@inject IFinanceService FinanceService
+@inject IDbContextFactory<InstituteManagement.Infrastructure.Persistence.InstituteDbContext> DbFactory
+@inject ToastService ToastSvc
+@using Microsoft.EntityFrameworkCore
+
+<PageTitle>لوحة عميد المعهد | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="لوحة عميد المعهد"
+            Description="متابعة الأداء الأكاديمي والمالي وقرارات مجلس الإدارة — العميد شامل"
+            Icon="bi-award-fill"
+            Breadcrumbs="@(new() { new("عميد المعهد") })">
+    <Actions>
+        <a href="/reports" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-bar-graph me-1"></i> التقارير الشاملة</a>
+        <button class="btn btn-outline-primary btn-sm" @onclick="() => _showModal = true"><i class="bi bi-plus-circle me-1"></i> تسجيل جلسة مجلس</button>
+    </Actions>
+</PageHeader>
+
+@if (_loading)
+{
+    <LoadingSpinner />
+}
+else if (_overview is not null && _finance is not null && _examStats is not null)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><StatCard Title="الطلاب المقيدون" Value="@_overview.ActiveStudents.ToString()" Description="@($"الإجمالي: {_overview.TotalStudents}")" Icon="bi-people-fill" /></div>
+        <div class="col-md-3"><StatCard Title="نسبة النجاح بالامتحانات" Value="@($"{_examStats.PassRate}%")" Description="@($"ناجح: {_examStats.PassCount} | راسب: {_examStats.FailCount}")" Icon="bi-clipboard2-check-fill" IconBgClass="bg-success-subtle text-success" ValueClass="text-success" /></div>
+        <div class="col-md-3"><StatCard Title="نسبة التحصيل المالي" Value="@($"{_finance.CollectionPercentage}%")" Description="@($"{_finance.TotalCollected:N0} ج.م")" Icon="bi-cash-coin" IconBgClass="bg-info-subtle text-info" ValueClass="text-info" /></div>
+        <div class="col-md-3"><StatCard Title="أعضاء هيئة التدريس والأقسام" Value="@($"{_overview.TotalAcademicStaff} / {_overview.TotalDepartments}")" Description="@($"المعامل: {_overview.TotalLaboratories}")" Icon="bi-mortarboard-fill" IconBgClass="bg-warning-subtle text-warning" /></div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <ChartWidget Title="توزيع الطلاب على الأقسام العلمية" ChartType="donut"
+                         Items="@(_overview.StudentsByDepartment.Select(d => new ChartWidget.ChartItem(d.DeptName, d.StudentCount)).ToList())" />
+        </div>
+        <div class="col-lg-6">
+            <ChartWidget Title="توزيع التقديرات في الامتحانات" ChartType="bar"
+                         Items="@(_examStats.GradeDistribution.Select(g => new ChartWidget.ChartItem(g.Grade, g.Count)).ToList())" />
+        </div>
+    </div>
+
+    <DataTable TItem="InstituteManagement.Domain.Entities.BoardOfDirectors" Items="FilteredBoards" EmptyTitle="لا توجد جلسات مسجلة لمجلس الإدارة">
+        <Toolbar>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 w-100">
+                <h6 class="fw-bold mb-0"><i class="bi bi-journal-check text-primary me-2"></i>اجتماعات وقرارات مجلس الإدارة</h6>
+                <div style="min-width:220px"><SearchBar @bind-Value="_boardSearch" Placeholder="بحث في الجلسات..." /></div>
+            </div>
+        </Toolbar>
+        <HeaderTemplate><th>#</th><th>عنوان الجلسة</th><th>التاريخ</th><th>القرارات / الوصف</th><th>إجراءات</th></HeaderTemplate>
+        <RowTemplate Context="b">
+            <td>@b.BoardId</td>
+            <td class="fw-semibold">@b.BoardName</td>
+            <td>@(b.MeetingDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+            <td>@b.Description</td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" @onclick="() => OpenEditBoard(b)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-outline-danger" @onclick="() => _deleteBoardTarget = b"><i class="bi bi-trash"></i></button>
+                </div>
+            </td>
+        </RowTemplate>
+    </DataTable>
+}
+
+<Modal IsOpen="_showModal" Title="@(_editingBoardId == 0 ? "تسجيل جلسة مجلس إدارة" : "تعديل جلسة مجلس الإدارة")" SizeClass="modal-md" OnClose="() => _showModal = false">
+    <ChildContent>
+        <FormField Label="عنوان الجلسة" Required="true"><input class="form-control" @bind="_boardName" /></FormField>
+        <FormField Label="تاريخ الجلسة"><input type="date" class="form-control" @bind="_meetingDate" /></FormField>
+        <FormField Label="ملخص القرارات"><textarea class="form-control" rows="3" @bind="_boardDesc"></textarea></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveBoardMeetingAsync">حفظ الجلسة</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_deleteBoardTarget is not null"
+               Title="حذف جلسة مجلس إدارة"
+               Message="@($"هل تريد حذف جلسة ({_deleteBoardTarget?.BoardName})؟")"
+               ConfirmText="حذف"
+               OnConfirm="ConfirmDeleteBoardAsync"
+               OnCancel="() => _deleteBoardTarget = null" />
+
+@code {
+    private bool _loading = true;
+    private bool _showModal;
+    private int _editingBoardId;
+    private string? _boardSearch;
+    private InstituteManagement.Domain.Entities.BoardOfDirectors? _deleteBoardTarget;
+    private DashboardOverviewDto? _overview;
+    private FinancialSummaryDto? _finance;
+    private ExamAnalyticsDto? _examStats;
+    private List<InstituteManagement.Domain.Entities.BoardOfDirectors> _boards = new();
+    private string _boardName = "";
+    private DateOnly _meetingDate = DateOnly.FromDateTime(DateTime.Today);
+    private string _boardDesc = "";
+
+    private IEnumerable<InstituteManagement.Domain.Entities.BoardOfDirectors> FilteredBoards => string.IsNullOrWhiteSpace(_boardSearch)
+        ? _boards
+        : _boards.Where(b => b.BoardName.Contains(_boardSearch, StringComparison.OrdinalIgnoreCase) || (b.Description != null && b.Description.Contains(_boardSearch, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _overview = await DashboardService.GetOverviewAsync();
+        _finance = await FinanceService.GetSummaryAsync();
+        _examStats = await ExamService.GetExamAnalyticsAsync();
+        await LoadBoardsAsync();
+        _loading = false;
+    }
+
+    private async Task LoadBoardsAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _boards = await db.BoardsOfDirectors.AsNoTracking().OrderByDescending(b => b.BoardId).ToListAsync();
+    }
+
+    private void OpenEditBoard(InstituteManagement.Domain.Entities.BoardOfDirectors b)
+    {
+        _editingBoardId = b.BoardId;
+        _boardName = b.BoardName;
+        _meetingDate = b.MeetingDate ?? DateOnly.FromDateTime(DateTime.Today);
+        _boardDesc = b.Description ?? "";
+        _showModal = true;
+    }
+
+    private async Task SaveBoardMeetingAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_boardName)) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (_editingBoardId == 0)
+        {
+            var adminId = await db.Administrations.OrderBy(a => a.AdministrationId).Select(a => a.AdministrationId).FirstAsync();
+            db.BoardsOfDirectors.Add(new InstituteManagement.Domain.Entities.BoardOfDirectors
+            {
+                AdministrationId = adminId,
+                BoardName = _boardName.Trim(),
+                MeetingDate = _meetingDate,
+                Description = _boardDesc
+            });
+        }
+        else
+        {
+            var entity = await db.BoardsOfDirectors.FindAsync(_editingBoardId);
+            if (entity is not null)
+            {
+                entity.BoardName = _boardName.Trim();
+                entity.MeetingDate = _meetingDate;
+                entity.Description = _boardDesc;
+            }
+        }
+        await db.SaveChangesAsync();
+        _editingBoardId = 0;
+        _boardName = "";
+        _boardDesc = "";
+        _showModal = false;
+        ToastSvc.ShowSuccess("تم حفظ جلسة مجلس الإدارة.");
+        await LoadBoardsAsync();
+    }
+
+    private async Task ConfirmDeleteBoardAsync()
+    {
+        if (_deleteBoardTarget is null) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var entity = await db.BoardsOfDirectors.FindAsync(_deleteBoardTarget.BoardId);
+        if (entity is not null)
+        {
+            db.BoardsOfDirectors.Remove(entity);
+            await db.SaveChangesAsync();
+        }
+        _deleteBoardTarget = null;
+        ToastSvc.ShowSuccess("تم حذف الجلسة.");
+        await LoadBoardsAsync();
+    }
+}

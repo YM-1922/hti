@@ -1,0 +1,368 @@
+@page "/students/{StudentId:int}"
+@attribute [Authorize(Policy = AppPolicies.StudentAffairsAccess)]
+@inject IStudentService StudentService
+@inject IAcademicService AcademicService
+@inject IFileStorageService FileStorage
+@inject ToastService ToastSvc
+
+<PageTitle>ملف الطالب الكامل | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+@if (_loading)
+{
+    <LoadingSpinner Message="جاري تحميل الملف الكامل للطالب..." />
+}
+else if (_student is null)
+{
+    <EmptyState Title="لم يتم العثور على الطالب" Description="تأكد من صحة رقم الطالب أو أنه غير مؤرشف.">
+        <Action><a href="/student-affairs" class="btn btn-primary btn-sm">العودة لشؤون الطلاب</a></Action>
+    </EmptyState>
+}
+else
+{
+    <PageHeader Title="@_student.Name"
+                Description="@($"كود: {_student.StudentCode} • القسم: {_student.DeptName} • الحالة: {_student.Status}")"
+                Icon="bi-person-badge-fill"
+                Breadcrumbs="@(new() { new("شؤون الطلاب", "/student-affairs"), new(_student.Name) })">
+        <Actions>
+            <a href="/api/export/students/@StudentId/pdf" target="_blank" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-file-earmark-pdf me-1"></i> طباعة ملف الطالب PDF
+            </a>
+            <a href="/student-affairs" class="btn btn-outline-secondary btn-sm">العودة للقائمة</a>
+        </Actions>
+    </PageHeader>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="hti-card p-3 text-center h-100">
+                @if (!string.IsNullOrWhiteSpace(_student.ProfilePicturePath))
+                {
+                    <img src="@_student.ProfilePicturePath" class="rounded-circle mb-2 border" style="width:104px;height:104px;object-fit:cover;" />
+                }
+                else
+                {
+                    <div class="mx-auto mb-2 rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center" style="width:104px;height:104px;font-size:2.4rem;">
+                        <i class="bi bi-person-fill"></i>
+                    </div>
+                }
+                <div class="fw-bold small mb-2">@_student.StudentCode</div>
+                <label class="btn btn-outline-primary btn-sm" style="cursor:pointer;">
+                    <i class="bi bi-camera me-1"></i> تحديث الصورة
+                    <InputFile OnChange="UploadProfilePictureAsync" accept="image/*" class="d-none" />
+                </label>
+            </div>
+        </div>
+        <div class="col-md-9">
+            <div class="hti-card p-3 h-100">
+                <h6 class="fw-bold mb-3">البيانات الأساسية والشخصية</h6>
+                <div class="row g-2 small mb-3">
+                    <div class="col-md-4"><strong>الرقم القومي:</strong> @(_student.NationalId ?? "-")</div>
+                    <div class="col-md-4"><strong>الفرقة الدراسية:</strong> @(_student.AcademicYear?.ToString() ?? "-")</div>
+                    <div class="col-md-4"><strong>المرحلة:</strong> @(_student.StudyStage ?? "-")</div>
+                    <div class="col-md-4"><strong>الهاتف:</strong> @(_student.Phone ?? "-")</div>
+                    <div class="col-md-4"><strong>البريد الإلكتروني:</strong> @(_student.Email ?? "-")</div>
+                    <div class="col-md-4"><strong>تاريخ القبول:</strong> @_student.AdmissionDate.ToString("yyyy-MM-dd")</div>
+                    <div class="col-md-12"><strong>العنوان:</strong> @(_student.Address ?? "-")</div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-md-4"><StatCard Title="إجمالي المدفوع" Value="@($"{_student.TotalPaid:N2} ج.م")" Icon="bi-cash-coin" IconBgClass="bg-success-subtle text-success" ValueClass="text-success" /></div>
+                    <div class="col-md-4"><StatCard Title="المستحق المتبقي" Value="@($"{_student.TotalPendingFees:N2} ج.م")" Icon="bi-hourglass-split" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
+                    <div class="col-md-4"><StatCard Title="نسبة الحضور" Value="@($"{_student.AttendanceRate}%")" Icon="bi-calendar-check" IconBgClass="bg-info-subtle text-info" /></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><button class="nav-link @(_tab == "docs" ? "active" : "")" @onclick='() => _tab = "docs"'>المستندات (@_student.Documents.Count)</button></li>
+        <li class="nav-item"><button class="nav-link @(_tab == "finance" ? "active" : "")" @onclick='() => _tab = "finance"'>المالية (@_student.Payments.Count)</button></li>
+        <li class="nav-item"><button class="nav-link @(_tab == "academic" ? "active" : "")" @onclick='() => _tab = "academic"'>المقررات والنتائج</button></li>
+        <li class="nav-item"><button class="nav-link @(_tab == "admin" ? "active" : "")" @onclick='() => _tab = "admin"'>ولي الأمر والتحويلات والجزاءات</button></li>
+    </ul>
+
+    @if (_tab == "docs")
+    {
+        <div class="hti-card p-3">
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-4"><FormField Label="نوع المستند"><input class="form-control form-control-sm" @bind="_docType" /></FormField></div>
+                <div class="col-md-5"><FormField Label="اختيار الملف"><InputFile OnChange="UploadDocumentAsync" class="form-control form-control-sm" /></FormField></div>
+            </div>
+            <DataTable TItem="StudentDocumentDto" Items="_student.Documents" EmptyTitle="لا توجد مستندات مرفوعة">
+                <HeaderTemplate><th>نوع المستند</th><th>اسم الملف</th><th>تاريخ الرفع</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="d">
+                    <td>@d.DocumentType</td><td>@d.FileName</td><td>@d.UploadDate.ToString("yyyy-MM-dd")</td>
+                    <td><span class="badge bg-info-subtle text-info">@d.DocumentStatus</span></td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            @if (!string.IsNullOrWhiteSpace(d.FilePath)) { <a href="@d.FilePath" target="_blank" class="btn btn-outline-primary">فتح</a> }
+                            <button class="btn btn-outline-danger" @onclick="() => _deleteDocTarget = d" title="حذف المستند"><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    }
+    else if (_tab == "finance")
+    {
+        <DataTable TItem="StudentPaymentSummaryItemDto" Items="_student.Payments" EmptyTitle="لا توجد مدفوعات مسجلة">
+            <Toolbar><h6 class="fw-bold mb-0">سجل المدفوعات والإيصالات</h6></Toolbar>
+            <HeaderTemplate><th>الإيصال</th><th>التاريخ</th><th>النوع</th><th>الطريقة</th><th>المبلغ</th><th>الحالة</th></HeaderTemplate>
+            <RowTemplate Context="p">
+                <td class="fw-bold">@p.ReceiptNumber</td><td>@p.PaymentDate.ToString("yyyy-MM-dd")</td>
+                <td>@p.PaymentType</td><td>@p.PaymentMethod</td>
+                <td class="fw-bold text-success">@p.Amount.ToString("N2") ج.م</td><td>@p.PaymentStatus</td>
+            </RowTemplate>
+        </DataTable>
+    }
+    else if (_tab == "academic")
+    {
+        <div class="d-flex flex-column gap-3">
+            <DataTable TItem="StudentEnrollmentHistoryDto" Items="_student.Enrollments" EmptyTitle="لا توجد مقررات مسجلة">
+                <Toolbar><h6 class="fw-bold mb-0">المقررات المسجلة</h6></Toolbar>
+                <HeaderTemplate><th>الكود</th><th>المقرر</th><th>الفصل الدراسي</th><th>المحاضر</th><th>الحالة</th></HeaderTemplate>
+                <RowTemplate Context="e">
+                    <td>@e.CourseCode</td><td>@e.CourseName</td><td>@e.TermLabel</td><td>@e.InstructorName</td><td>@e.EnrollmentStatus</td>
+                </RowTemplate>
+            </DataTable>
+            <DataTable TItem="StudentExamResultItemDto" Items="_student.ExamResults" EmptyTitle="لا توجد نتائج امتحانات مسجلة">
+                <Toolbar><h6 class="fw-bold mb-0">نتائج الامتحانات</h6></Toolbar>
+                <HeaderTemplate><th>المقرر</th><th>النوع</th><th>عملي</th><th>نظري</th><th>الإجمالي</th><th>التقدير</th><th>الحالة</th></HeaderTemplate>
+                <RowTemplate Context="r">
+                    <td>@r.CourseName</td><td>@r.ExamType</td><td>@r.PracticalMark</td><td>@r.TheoreticalMark</td>
+                    <td>@r.Mark / @r.MaxMark</td><td>@r.Grade</td><td>@r.ResultStatus</td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            <div class="col-md-12">
+                <div class="hti-card p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">بيانات أولياء الأمور</h6>
+                        <button class="btn btn-primary btn-sm" @onclick="OpenNewGuardian"><i class="bi bi-plus-lg me-1"></i> إضافة ولي أمر</button>
+                    </div>
+                    @if (_student.Guardians.Count == 0)
+                    {
+                        <div class="text-muted small">لا توجد بيانات ولي أمر مسجلة.</div>
+                    }
+                    else
+                    {
+                        @foreach (var g in _student.Guardians)
+                        {
+                            <div class="border rounded p-2 mb-1 small d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>@g.FullName</strong> (@g.Relationship) — هاتف: @g.Phone
+                                    @if (!string.IsNullOrWhiteSpace(g.Occupation)) { <span class="text-muted"> | @g.Occupation</span> }
+                                </div>
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-primary" @onclick="() => OpenEditGuardian(g)"><i class="bi bi-pencil"></i></button>
+                                    <button class="btn btn-outline-danger" @onclick="() => _deleteGuardianTarget = g"><i class="bi bi-trash"></i></button>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="hti-card p-3">
+                    <h6 class="fw-bold mb-2">تسجيل تحويل قسم</h6>
+                    <select class="form-select form-select-sm mb-2" @bind="_transferToDeptId">
+                        <option value="">تحويل إلى قسم...</option>
+                        @foreach (var d in _departments) { <option value="@d.DeptId">@d.DeptName</option> }
+                    </select>
+                    <input class="form-control form-control-sm mb-2" placeholder="السبب" @bind="_transferReason" />
+                    <button class="btn btn-primary btn-sm mb-3" @onclick="AddTransferAsync">اعتماد التحويل</button>
+                    @foreach (var t in _student.Transfers) { <div class="border rounded p-2 mb-1 small">@t.TransferDate: @t.FromDeptName -> @t.ToDeptName (@t.ApprovalStatus)</div> }
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="hti-card p-3">
+                    <h6 class="fw-bold mb-2">السجل التأديبي</h6>
+                    <input class="form-control form-control-sm mb-2" placeholder="نوع المخالفة" @bind="_violationType" />
+                    <input class="form-control form-control-sm mb-2" placeholder="الجزاء" @bind="_penalty" />
+                    <button class="btn btn-danger btn-sm mb-3" @onclick="AddDisciplinaryAsync">إضافة سجل</button>
+                    @foreach (var d in _student.DisciplinaryRecords) { <div class="border rounded p-2 mb-1 small">@d.IncidentDate: @d.ViolationType - @d.Penalty</div> }
+                </div>
+            </div>
+        </div>
+    }
+}
+
+<Modal IsOpen="_showGuardianModal" Title="@(_editGuardian.GuardianId == 0 ? "إضافة ولي أمر" : "تعديل بيانات ولي الأمر")" SizeClass="modal-md" OnClose="() => _showGuardianModal = false">
+    <ChildContent>
+        <FormField Label="الاسم الكامل" Required="true"><input class="form-control" @bind="_editGuardian.FullName" /></FormField>
+        <FormField Label="صلة القرابة" Required="true"><input class="form-control" @bind="_editGuardian.Relationship" placeholder="الأب / الأم / العم" /></FormField>
+        <FormField Label="رقم الهاتف" Required="true"><input class="form-control" @bind="_editGuardian.Phone" /></FormField>
+        <FormField Label="الرقم القومي"><input class="form-control" @bind="_editGuardian.NationalId" /></FormField>
+        <FormField Label="الوظيفة"><input class="form-control" @bind="_editGuardian.Occupation" /></FormField>
+        <FormField Label="العنوان"><input class="form-control" @bind="_editGuardian.Address" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showGuardianModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" disabled="@_busy" @onclick="SaveGuardianAsync">حفظ</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_deleteDocTarget is not null"
+               Title="تأكيد حذف المستند"
+               Message="@($"هل تريد حذف المستند ({_deleteDocTarget?.DocumentType}: {_deleteDocTarget?.FileName})؟")"
+               ConfirmText="حذف"
+               IsBusy="_busy"
+               OnConfirm="ConfirmDeleteDocumentAsync"
+               OnCancel="() => _deleteDocTarget = null" />
+
+<ConfirmDialog IsOpen="_deleteGuardianTarget is not null"
+               Title="تأكيد حذف ولي الأمر"
+               Message="@($"هل تريد حذف بيانات ({_deleteGuardianTarget?.FullName})؟")"
+               ConfirmText="حذف"
+               IsBusy="_busy"
+               OnConfirm="ConfirmDeleteGuardianAsync"
+               OnCancel="() => _deleteGuardianTarget = null" />
+
+@code {
+    [Parameter] public int StudentId { get; set; }
+    private bool _loading = true;
+    private bool _busy;
+    private bool _showGuardianModal;
+    private StudentGuardianDto _editGuardian = new();
+    private StudentDocumentDto? _deleteDocTarget;
+    private StudentGuardianDto? _deleteGuardianTarget;
+    private StudentDetailDto? _student;
+    private List<DepartmentDto> _departments = new();
+    private string _tab = "docs";
+    private string _docType = "مستند قيد";
+    private int? _transferToDeptId;
+    private string? _transferReason;
+    private string _violationType = "";
+    private string _penalty = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _departments = await AcademicService.GetDepartmentsAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _student = await StudentService.GetStudentDetailAsync(StudentId);
+        _loading = false;
+    }
+
+    private async Task UploadProfilePictureAsync(InputFileChangeEventArgs e)
+    {
+        if (_student is null) return;
+        await using var s = e.File.OpenReadStream(5 * 1024 * 1024);
+        var path = await FileStorage.SaveFileAsync(s, e.File.Name, "students/photos");
+        await StudentService.UpdateStudentAsync(new StudentSaveDto
+        {
+            StudentId = _student.StudentId, DeptId = _student.DeptId, StudentCode = _student.StudentCode,
+            NationalId = _student.NationalId, Name = _student.Name, BirthDate = _student.BirthDate,
+            Gender = _student.Gender, Phone = _student.Phone, Email = _student.Email, Address = _student.Address,
+            AdmissionDate = _student.AdmissionDate, AcademicYear = _student.AcademicYear, StudyStage = _student.StudyStage,
+            Status = _student.Status, ProfilePicturePath = path
+        });
+        ToastSvc.ShowSuccess("تم تحديث صورة الطالب.");
+        await LoadAsync();
+    }
+
+    private async Task UploadDocumentAsync(InputFileChangeEventArgs e)
+    {
+        await using var s = e.File.OpenReadStream(10 * 1024 * 1024);
+        var path = await FileStorage.SaveFileAsync(s, e.File.Name, "students/documents");
+        await StudentService.AddDocumentAsync(StudentId, _docType, e.File.Name, path);
+        ToastSvc.ShowSuccess("تم رفع المستند وحفظه.");
+        await LoadAsync();
+    }
+
+    private async Task AddTransferAsync()
+    {
+        if (_student is null || !_transferToDeptId.HasValue) return;
+        await StudentService.AddTransferAsync(new StudentTransferDto
+        {
+            StudentId = StudentId, FromDeptId = _student.DeptId, ToDeptId = _transferToDeptId,
+            TransferType = "Internal", Reason = _transferReason, ApprovalStatus = "Approved"
+        });
+        _transferReason = "";
+        ToastSvc.ShowSuccess("تم تسجيل التحويل.");
+        await LoadAsync();
+    }
+
+    private async Task AddDisciplinaryAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_violationType)) return;
+        await StudentService.AddDisciplinaryRecordAsync(new StudentDisciplinaryDto
+        {
+            StudentId = StudentId, ViolationType = _violationType, Penalty = _penalty
+        });
+        _violationType = "";
+        _penalty = "";
+        ToastSvc.ShowWarning("تم تسجيل الجزاء في ملف الطالب.");
+        await LoadAsync();
+    }
+
+    private void OpenNewGuardian()
+    {
+        _editGuardian = new StudentGuardianDto { StudentId = StudentId, Relationship = "الأب" };
+        _showGuardianModal = true;
+    }
+
+    private void OpenEditGuardian(StudentGuardianDto g)
+    {
+        _editGuardian = new StudentGuardianDto
+        {
+            GuardianId = g.GuardianId, StudentId = g.StudentId, FullName = g.FullName,
+            Relationship = g.Relationship, Phone = g.Phone, NationalId = g.NationalId,
+            Occupation = g.Occupation, Address = g.Address
+        };
+        _showGuardianModal = true;
+    }
+
+    private async Task SaveGuardianAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_editGuardian.FullName) || string.IsNullOrWhiteSpace(_editGuardian.Phone))
+        {
+            ToastSvc.ShowError("الاسم ورقم الهاتف مطلوبان.");
+            return;
+        }
+        _busy = true;
+        try
+        {
+            _editGuardian.StudentId = StudentId;
+            await StudentService.SaveGuardianAsync(_editGuardian);
+            _showGuardianModal = false;
+            ToastSvc.ShowSuccess("تم حفظ بيانات ولي الأمر.");
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ConfirmDeleteDocumentAsync()
+    {
+        if (_deleteDocTarget is null) return;
+        _busy = true;
+        try
+        {
+            await StudentService.DeleteDocumentAsync(_deleteDocTarget.DocumentId);
+            _deleteDocTarget = null;
+            ToastSvc.ShowSuccess("تم حذف المستند.");
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ConfirmDeleteGuardianAsync()
+    {
+        if (_deleteGuardianTarget is null) return;
+        _busy = true;
+        try
+        {
+            await StudentService.DeleteGuardianAsync(_deleteGuardianTarget.GuardianId);
+            _deleteGuardianTarget = null;
+            ToastSvc.ShowSuccess("تم حذف ولي الأمر.");
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+}

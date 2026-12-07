@@ -1,0 +1,11 @@
+<div class="hti-card p-5 text-center my-3">
+    <div class="d-flex justify-content-center mb-3">
+        <InstituteLogo Size="58" ShowTitle="false" ShowEnglishTitle="false" LightBackground="true" />
+    </div>
+    <div class="spinner-border text-primary mb-2" role="status"></div>
+    <div class="fw-semibold text-muted small">@Message</div>
+</div>
+
+@code {
+    [Parameter] public string Message { get; set; } = "جاري تحميل البيانات من قاعدة البيانات...";
+}

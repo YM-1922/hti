@@ -1,0 +1,6 @@
+[22:21:25 WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.
+[22:21:25 INF] Now listening on: http://127.0.0.1:5199
+[22:21:25 INF] Application started. Press Ctrl+C to shut down.
+[22:21:25 INF] Hosting environment: Production
+[22:21:26 INF] Content root path: D:\hti\src\InstituteManagement.Web
+[22:21:26 WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.

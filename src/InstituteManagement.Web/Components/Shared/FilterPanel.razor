@@ -1,0 +1,9 @@
+<div class="hti-card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

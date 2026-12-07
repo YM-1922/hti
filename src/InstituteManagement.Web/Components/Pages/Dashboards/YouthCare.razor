@@ -1,0 +1,166 @@
+@page "/youth-care"
+@attribute [Authorize(Policy = AppPolicies.YouthCareAccess)]
+@inject ICampusOperationsService CampusService
+@inject IStudentService StudentService
+@inject ToastService ToastSvc
+
+<PageTitle>رعاية الشباب | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة رعاية الشباب"
+            Description="الأنشطة الطلابية، البطولات الرياضية، المسابقات، وسجل مشاركات الطلاب — رئيس الإدارة: محمد جابر"
+            Icon="bi-trophy-fill"
+            Breadcrumbs="@(new() { new("رعاية الشباب") })">
+    <Actions>
+        <button class="btn btn-outline-success btn-sm" @onclick="() => _showRegModal = true"><i class="bi bi-person-plus me-1"></i> تسجيل طالب بنشاط</button>
+        <button class="btn btn-primary btn-sm" @onclick="OpenNewActivityModal"><i class="bi bi-plus-lg me-1"></i> إضافة نشاط</button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><StatCard Title="الأنشطة والفعاليات" Value="@_activities.Count.ToString()" Icon="bi-trophy-fill" IconBgClass="bg-warning-subtle text-warning" /></div>
+    <div class="col-md-4"><StatCard Title="إجمالي المشاركات الطلابية" Value="@_registrations.Count.ToString()" Icon="bi-people-fill" IconBgClass="bg-primary-subtle text-primary" /></div>
+    <div class="col-md-4"><StatCard Title="الأنشطة المخططة" Value="@_activities.Count(a => a.Status == "Planned").ToString()" Icon="bi-calendar-event" IconBgClass="bg-info-subtle text-info" /></div>
+</div>
+
+<FilterPanel>
+    <div class="col-md-6"><SearchBar @bind-Value="_search" Placeholder="بحث في الأنشطة أو الطلاب المشاركين..." /></div>
+</FilterPanel>
+
+<div class="d-flex flex-column gap-3">
+    <DataTable TItem="YouthActivityDto" Items="FilteredActivities" IsLoading="_loading" EmptyTitle="لا توجد أنشطة مسجلة">
+        <Toolbar><h6 class="fw-bold mb-0">الأنشطة والمسابقات</h6></Toolbar>
+        <HeaderTemplate><th>النشاط</th><th>النوع</th><th>التاريخ</th><th>المكان</th><th>المشرف</th><th>المشاركون</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+        <RowTemplate Context="a">
+            <td class="fw-semibold">@a.ActivityName</td><td>@a.ActivityType</td><td>@a.ActivityDate.ToString("yyyy-MM-dd")</td>
+            <td>@a.Location</td><td>@a.SupervisorName</td><td>@a.RegisteredCount / @a.MaxParticipants</td><td>@a.Status</td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" @onclick="() => EditActivity(a)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-outline-danger" @onclick="() => _deleteTarget = a"><i class="bi bi-trash"></i></button>
+                </div>
+            </td>
+        </RowTemplate>
+    </DataTable>
+
+    <DataTable TItem="ActivityRegistrationDto" Items="_registrations" IsLoading="_loading" EmptyTitle="لا توجد مشاركات طلابية مسجلة">
+        <Toolbar><h6 class="fw-bold mb-0">سجل مشاركات الطلاب</h6></Toolbar>
+        <HeaderTemplate><th>النشاط</th><th>الكود</th><th>الطالب</th><th>التاريخ</th><th>الجائزة / الملاحظات</th></HeaderTemplate>
+        <RowTemplate Context="r">
+            <td>@r.ActivityName</td><td>@r.StudentCode</td><td class="fw-semibold">@r.StudentName</td>
+            <td>@r.RegistrationDate.ToString("yyyy-MM-dd")</td><td>@r.AwardOrNotes</td>
+        </RowTemplate>
+    </DataTable>
+</div>
+
+<Modal IsOpen="_showActivityModal" Title="@(_newActivity.ActivityId == 0 ? "إضافة نشاط أو مسابقة" : "تعديل بيانات النشاط")" SizeClass="modal-md" OnClose="() => _showActivityModal = false">
+    <ChildContent>
+        <FormField Label="اسم النشاط" Required="true"><input class="form-control" @bind="_newActivity.ActivityName" /></FormField>
+        <FormField Label="النوع">
+            <select class="form-select" @bind="_newActivity.ActivityType">
+                <option value="Sports">رياضي</option><option value="Cultural">ثقافي</option>
+                <option value="Scientific">علمي وتكنولوجي</option><option value="Social">اجتماعي</option>
+            </select>
+        </FormField>
+        <div class="row g-2">
+            <div class="col-6"><FormField Label="التاريخ"><input type="date" class="form-control" @bind="_newActivity.ActivityDate" /></FormField></div>
+            <div class="col-6"><FormField Label="الحد الأقصى"><input type="number" class="form-control" @bind="_newActivity.MaxParticipants" /></FormField></div>
+        </div>
+        <FormField Label="المكان"><input class="form-control" @bind="_newActivity.Location" /></FormField>
+        <FormField Label="المشرف"><input class="form-control" @bind="_newActivity.SupervisorName" /></FormField>
+        <FormField Label="الحالة">
+            <select class="form-select" @bind="_newActivity.Status">
+                <option value="Planned">مخطط</option><option value="Ongoing">جاري</option><option value="Completed">مكتمل</option>
+            </select>
+        </FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showActivityModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveActivityAsync">حفظ النشاط</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showRegModal" Title="تسجيل طالب في نشاط" SizeClass="modal-md" OnClose="() => _showRegModal = false">
+    <ChildContent>
+        <FormField Label="النشاط" Required="true">
+            <select class="form-select" @bind="_regActivityId">
+                <option value="0">اختر النشاط...</option>
+                @foreach (var a in _activities) { <option value="@a.ActivityId">@a.ActivityName</option> }
+            </select>
+        </FormField>
+        <FormField Label="الطالب" Required="true">
+            <select class="form-select" @bind="_regStudentId">
+                <option value="0">اختر الطالب...</option>
+                @foreach (var s in _students) { <option value="@s.StudentId">@s.StudentCode - @s.Name</option> }
+            </select>
+        </FormField>
+        <FormField Label="ملاحظات / مركز"><input class="form-control" @bind="_regNotes" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showRegModal = false">إلغاء</button>
+        <button class="btn btn-success btn-sm" @onclick="RegisterAsync">تسجيل المشاركة</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_deleteTarget is not null" Title="حذف نشاط طلابي"
+               Message="@($"هل تريد حذف نشاط ({_deleteTarget?.ActivityName})؟")" ConfirmText="حذف"
+               OnConfirm="ConfirmDeleteAsync" OnCancel="() => _deleteTarget = null" />
+
+@code {
+    private bool _loading = true;
+    private bool _showActivityModal;
+    private bool _showRegModal;
+    private string? _search;
+    private YouthActivityDto? _deleteTarget;
+    private List<YouthActivityDto> _activities = new();
+    private List<ActivityRegistrationDto> _registrations = new();
+    private List<StudentListDto> _students = new();
+    private YouthActivityDto _newActivity = new() { ActivityType = "Sports" };
+    private int _regActivityId;
+    private int _regStudentId;
+    private string? _regNotes;
+
+    private IEnumerable<YouthActivityDto> FilteredActivities => string.IsNullOrWhiteSpace(_search) ? _activities : _activities.Where(a => a.ActivityName.Contains(_search, StringComparison.OrdinalIgnoreCase) || (a.Location != null && a.Location.Contains(_search, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _students = (await StudentService.GetStudentsAsync(new StudentFilterQuery { Page = 1, PageSize = 300 })).Items.ToList();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _activities = await CampusService.GetYouthActivitiesAsync();
+        _registrations = await CampusService.GetActivityRegistrationsAsync();
+        _loading = false;
+    }
+
+    private void OpenNewActivityModal() { _newActivity = new() { ActivityType = "Sports", MaxParticipants = 50, Status = "Planned" }; _showActivityModal = true; }
+    private void EditActivity(YouthActivityDto a) { _newActivity = new() { ActivityId = a.ActivityId, ActivityName = a.ActivityName, ActivityType = a.ActivityType, ActivityDate = a.ActivityDate, Location = a.Location, SupervisorName = a.SupervisorName, MaxParticipants = a.MaxParticipants, Status = a.Status }; _showActivityModal = true; }
+    private async Task SaveActivityAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newActivity.ActivityName)) return;
+        await CampusService.SaveYouthActivityAsync(_newActivity);
+        _showActivityModal = false;
+        ToastSvc.ShowSuccess("تم حفظ النشاط.");
+        await LoadAsync();
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        try { await CampusService.DeleteYouthActivityAsync(_deleteTarget.ActivityId); ToastSvc.ShowSuccess("تم حذف النشاط."); await LoadAsync(); }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _deleteTarget = null; }
+    }
+
+    private async Task RegisterAsync()
+    {
+        if (_regActivityId == 0 || _regStudentId == 0) return;
+        await CampusService.RegisterStudentForActivityAsync(_regActivityId, _regStudentId, _regNotes);
+        _regNotes = null;
+        _showRegModal = false;
+        ToastSvc.ShowSuccess("تم تسجيل مشاركة الطالب.");
+        await LoadAsync();
+    }
+}

@@ -1,0 +1,32 @@
+@implements IDisposable
+@inject ToastService ToastSvc
+
+<div class="hti-toast-container">
+    @foreach (var toast in ToastSvc.Messages.ToList())
+    {
+        <div class="toast show border-0 shadow-lg" role="alert" style="border-radius:12px;">
+            <div class="toast-header bg-@toast.Kind text-white" style="border-top-left-radius:12px;border-top-right-radius:12px;">
+                <i class="bi @GetIcon(toast.Kind) me-2"></i>
+                <strong class="me-auto">@toast.Title</strong>
+                <button type="button" class="btn-close btn-close-white" @onclick="() => ToastSvc.Dismiss(toast.Id)"></button>
+            </div>
+            <div class="toast-body small fw-semibold">@toast.Message</div>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => ToastSvc.OnChange += HandleChange;
+
+    private void HandleChange() => _ = InvokeAsync(StateHasChanged);
+
+    private static string GetIcon(string kind) => kind switch
+    {
+        "success" => "bi-check-circle-fill",
+        "danger" => "bi-x-octagon-fill",
+        "warning" => "bi-exclamation-triangle-fill",
+        _ => "bi-info-circle-fill"
+    };
+
+    public void Dispose() => ToastSvc.OnChange -= HandleChange;
+}

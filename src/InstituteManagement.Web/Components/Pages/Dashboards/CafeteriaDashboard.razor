@@ -1,0 +1,147 @@
+@page "/cafeteria"
+@attribute [Authorize(Policy = AppPolicies.CafeteriaAccess)]
+@inject ICampusOperationsService CampusService
+@inject ToastService ToastSvc
+
+<PageTitle>إدارة الكافتيريا | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة الكافتيريا والمنتجات"
+            Description="فروع الكافتيريا، قائمة المنتجات، الأسعار، وحالة التوفر"
+            Icon="bi-cup-hot-fill"
+            Breadcrumbs="@(new() { new("الكافتيريا") })">
+    <Actions>
+        <button class="btn btn-outline-primary btn-sm" @onclick="OpenNewBranchModal"><i class="bi bi-shop me-1"></i> إضافة فرع</button>
+        <button class="btn btn-primary btn-sm" @onclick="OpenNewProductModal"><i class="bi bi-plus-lg me-1"></i> إضافة منتج</button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><StatCard Title="فروع الكافتيريا" Value="@_cafeterias.Count.ToString()" Icon="bi-shop" /></div>
+    <div class="col-md-4"><StatCard Title="إجمالي المنتجات" Value="@_products.Count.ToString()" Icon="bi-cup-hot" IconBgClass="bg-warning-subtle text-warning" /></div>
+    <div class="col-md-4"><StatCard Title="المنتجات المتوفرة" Value="@_products.Count(p => p.AvailabilityStatus == "Available").ToString()" Icon="bi-check-circle-fill" IconBgClass="bg-success-subtle text-success" /></div>
+</div>
+
+<FilterPanel>
+    <div class="col-md-5"><SearchBar @bind-Value="_search" Placeholder="بحث باسم المنتج أو التصنيف..." /></div>
+    <div class="col-md-4">
+        <select class="form-select form-select-sm" @bind="_branchFilter">
+            <option value="">كل الفروع</option>
+            @foreach (var c in _cafeterias) { <option value="@c.CafeteriaId">@c.Name</option> }
+        </select>
+    </div>
+</FilterPanel>
+
+<DataTable TItem="ProductDto" Items="FilteredProducts" IsLoading="_loading" EmptyTitle="لا توجد منتجات مسجلة">
+    <HeaderTemplate><th>المنتج</th><th>الفرع</th><th>التصنيف</th><th>السعر</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+    <RowTemplate Context="p">
+        <td class="fw-semibold">@p.ProductName</td><td>@p.CafeteriaName</td><td>@p.Category</td>
+        <td class="fw-bold">@p.Price.ToString("N2") ج.م</td>
+        <td><span class="badge @(p.AvailabilityStatus == "Available" ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">@p.AvailabilityStatus</span></td>
+        <td>
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-secondary" @onclick="() => ToggleAvailabilityAsync(p)">تبديل</button>
+                <button class="btn btn-outline-primary" @onclick="() => EditProduct(p)"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-outline-danger" @onclick="() => _deleteTarget = p"><i class="bi bi-trash"></i></button>
+            </div>
+        </td>
+    </RowTemplate>
+</DataTable>
+
+<Modal IsOpen="_showProductModal" Title="@(_newProduct.ProductId == 0 ? "إضافة منتج جديد" : "تعديل بيانات المنتج")" SizeClass="modal-md" OnClose="() => _showProductModal = false">
+    <ChildContent>
+        <FormField Label="الفرع">
+            <select class="form-select" @bind="_newProduct.CafeteriaId">
+                @foreach (var c in _cafeterias) { <option value="@c.CafeteriaId">@c.Name</option> }
+            </select>
+        </FormField>
+        <FormField Label="اسم المنتج" Required="true"><input class="form-control" @bind="_newProduct.ProductName" /></FormField>
+        <FormField Label="التصنيف"><input class="form-control" placeholder="مشروبات / وجبات" @bind="_newProduct.Category" /></FormField>
+        <FormField Label="السعر (ج.م)" Required="true"><input type="number" step="0.5" class="form-control" @bind="_newProduct.Price" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showProductModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveProductAsync">حفظ المنتج</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showBranchModal" Title="إضافة فرع كافتيريا" SizeClass="modal-md" OnClose="() => _showBranchModal = false">
+    <ChildContent>
+        <FormField Label="اسم الفرع" Required="true"><input class="form-control" @bind="_newCafeteria.Name" /></FormField>
+        <FormField Label="الموقع"><input class="form-control" @bind="_newCafeteria.Location" /></FormField>
+        <FormField Label="الهاتف"><input class="form-control" @bind="_newCafeteria.Phone" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showBranchModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveCafeteriaAsync">حفظ الفرع</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_deleteTarget is not null" Title="حذف منتج"
+               Message="@($"هل تريد حذف المنتج ({_deleteTarget?.ProductName})؟")" ConfirmText="حذف"
+               OnConfirm="ConfirmDeleteAsync" OnCancel="() => _deleteTarget = null" />
+
+@code {
+    private bool _loading = true;
+    private bool _showProductModal;
+    private bool _showBranchModal;
+    private string? _search;
+    private int? _branchFilter;
+    private ProductDto? _deleteTarget;
+    private List<CafeteriaDto> _cafeterias = new();
+    private List<ProductDto> _products = new();
+    private ProductDto _newProduct = new() { AvailabilityStatus = "Available" };
+    private CafeteriaDto _newCafeteria = new();
+
+    private IEnumerable<ProductDto> FilteredProducts => _products.Where(p =>
+        (string.IsNullOrWhiteSpace(_search) || p.ProductName.Contains(_search, StringComparison.OrdinalIgnoreCase) || (p.Category != null && p.Category.Contains(_search, StringComparison.OrdinalIgnoreCase))) &&
+        (!_branchFilter.HasValue || p.CafeteriaId == _branchFilter.Value));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _cafeterias = await CampusService.GetCafeteriasAsync();
+        _products = await CampusService.GetProductsAsync();
+        if (_newProduct.CafeteriaId == 0 && _cafeterias.Count > 0) _newProduct.CafeteriaId = _cafeterias[0].CafeteriaId;
+        _loading = false;
+    }
+
+    private void OpenNewProductModal() { _newProduct = new() { CafeteriaId = _cafeterias.FirstOrDefault()?.CafeteriaId ?? 0, AvailabilityStatus = "Available" }; _showProductModal = true; }
+    private void EditProduct(ProductDto p) { _newProduct = new() { ProductId = p.ProductId, CafeteriaId = p.CafeteriaId, ProductName = p.ProductName, Category = p.Category, Price = p.Price, AvailabilityStatus = p.AvailabilityStatus }; _showProductModal = true; }
+    private async Task SaveProductAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newProduct.ProductName) || _newProduct.CafeteriaId == 0) return;
+        await CampusService.SaveProductAsync(_newProduct);
+        _showProductModal = false;
+        ToastSvc.ShowSuccess("تم حفظ المنتج.");
+        await LoadAsync();
+    }
+
+    private void OpenNewBranchModal() { _newCafeteria = new(); _showBranchModal = true; }
+    private async Task SaveCafeteriaAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newCafeteria.Name)) return;
+        await CampusService.SaveCafeteriaAsync(_newCafeteria);
+        _showBranchModal = false;
+        ToastSvc.ShowSuccess("تم حفظ الفرع.");
+        await LoadAsync();
+    }
+
+    private async Task ToggleAvailabilityAsync(ProductDto p)
+    {
+        p.AvailabilityStatus = p.AvailabilityStatus == "Available" ? "Unavailable" : "Available";
+        await CampusService.SaveProductAsync(p);
+        ToastSvc.ShowInfo($"تم تغيير حالة توفر {p.ProductName}.");
+        await LoadAsync();
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        await CampusService.DeleteProductAsync(_deleteTarget.ProductId);
+        _deleteTarget = null;
+        ToastSvc.ShowSuccess("تم حذف المنتج.");
+        await LoadAsync();
+    }
+}

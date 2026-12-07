@@ -1,0 +1,517 @@
+@page "/academic-affairs"
+@attribute [Authorize(Policy = AppPolicies.AcademicAffairsAccess)]
+@inject IAcademicService AcademicService
+@inject IStudentService StudentService
+@inject FluentValidation.IValidator<CourseDto> CourseValidator
+@inject ToastService ToastSvc
+
+<PageTitle>الشؤون الأكاديمية | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة الشؤون الأكاديمية"
+            Description="الأقسام العلمية، المقررات، الفصول الدراسية، القاعات، هيئة التدريس، الشعب، التسجيل، والجداول"
+            Icon="bi-mortarboard-fill"
+            Breadcrumbs="@(new() { new("الشؤون الأكاديمية") })" />
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><StatCard Title="الأقسام العلمية" Value="@_departments.Count.ToString()" Icon="bi-diagram-3-fill" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="المقررات الدراسية" Value="@_courses.Count.ToString()" Icon="bi-journal-bookmark-fill" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="أعضاء هيئة التدريس" Value="@_staff.Count.ToString()" Icon="bi-person-workspace" IconBgClass="bg-success-subtle text-success" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="الشعب المفتوحة" Value="@_sections.Count.ToString()" Icon="bi-collection-fill" IconBgClass="bg-warning-subtle text-warning" /></div>
+</div>
+
+<ul class="nav nav-pills mb-3 flex-wrap gap-1">
+    <li class="nav-item"><button class="nav-link @(_tab == "depts" ? "active" : "")" @onclick='() => _tab = "depts"'>الأقسام (@_departments.Count)</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "courses" ? "active" : "")" @onclick='() => _tab = "courses"'>المقررات (@_courses.Count)</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "staff" ? "active" : "")" @onclick='() => _tab = "staff"'>هيئة التدريس (@_staff.Count)</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "sections" ? "active" : "")" @onclick='() => _tab = "sections"'>الشعب الدراسية (@_sections.Count)</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "enroll" ? "active" : "")" @onclick='() => _tab = "enroll"'>تسجيل الطلاب</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "timetable" ? "active" : "")" @onclick='() => _tab = "timetable"'>الجداول والقاعات</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "training" ? "active" : "")" @onclick='() => _tab = "training"'>التدريب الميداني (@_trainings.Count)</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "terms" ? "active" : "")" @onclick='() => _tab = "terms"'>الأعوام والفصول</button></li>
+</ul>
+
+@if (_tab == "depts")
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">@(_newDept.DeptId == 0 ? "إضافة قسم علمي" : "تعديل قسم علمي")</h6>
+                <FormField Label="كود القسم"><input class="form-control form-control-sm" placeholder="MECH" @bind="_newDept.DeptCode" /></FormField>
+                <FormField Label="اسم القسم بالعربية" Required="true"><input class="form-control form-control-sm" @bind="_newDept.DeptName" /></FormField>
+                <FormField Label="الوصف"><input class="form-control form-control-sm" @bind="_newDept.Description" /></FormField>
+                <div class="d-flex gap-2 mt-1">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveDeptAsync">@(_newDept.DeptId == 0 ? "حفظ القسم" : "تحديث")</button>
+                    @if (_newDept.DeptId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="() => _newDept = new()">إلغاء</button> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <DataTable TItem="DepartmentDto" Items="_departments" EmptyTitle="لا توجد أقسام">
+                <HeaderTemplate><th>الكود</th><th>اسم القسم</th><th>الطلاب</th><th>المقررات</th><th>هيئة التدريس</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="d">
+                    <td><span class="badge bg-primary-subtle text-primary">@d.DeptCode</span></td>
+                    <td class="fw-semibold">@d.DeptName</td><td>@d.StudentCount</td><td>@d.CourseCount</td><td>@d.StaffCount</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditDept(d)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("أرشفة قسم علمي", $"هل تريد أرشفة قسم {d.DeptName}؟", async () => { await AcademicService.ArchiveDepartmentAsync(d.DeptId); ToastSvc.ShowInfo("تمت أرشفة القسم."); })'><i class="bi bi-archive"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+}
+else if (_tab == "courses")
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">@(_newCourse.CourseId == 0 ? "إضافة مقرر دراسي" : "تعديل مقرر دراسي")</h6>
+                <FormField Label="القسم">
+                    <select class="form-select form-select-sm" @bind="_newCourse.DeptId">
+                        @foreach (var d in _departments) { <option value="@d.DeptId">@d.DeptName</option> }
+                    </select>
+                </FormField>
+                <FormField Label="كود المقرر" Required="true"><input class="form-control form-control-sm" placeholder="CS101" @bind="_newCourse.CourseCode" /></FormField>
+                <FormField Label="اسم المقرر" Required="true"><input class="form-control form-control-sm" @bind="_newCourse.CourseName" /></FormField>
+                <FormField Label="الساعات المعتمدة"><input type="number" step="0.5" class="form-control form-control-sm" @bind="_newCourse.Credits" /></FormField>
+                <FormField Label="الفرقة"><input type="number" min="1" max="4" class="form-control form-control-sm" @bind="_newCourse.AcademicYear" /></FormField>
+                <div class="d-flex gap-2 mt-1">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveCourseAsync">@(_newCourse.CourseId == 0 ? "حفظ المقرر" : "تحديث")</button>
+                    @if (_newCourse.CourseId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetCourseForm">إلغاء</button> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <FilterPanel><div class="col-md-6"><SearchBar @bind-Value="_courseSearch" Placeholder="بحث بكود المقرر أو الاسم أو القسم..." OnSearch="() => _coursePage = 1" /></div></FilterPanel>
+            <DataTable TItem="CourseDto" Items="FilteredCourses.Skip((_coursePage - 1) * 12).Take(12)" EmptyTitle="لا توجد مقررات مسجلة">
+                <HeaderTemplate><th>الكود</th><th>اسم المقرر</th><th>القسم</th><th>الساعات</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="c">
+                    <td class="fw-bold">@c.CourseCode</td><td>@c.CourseName</td><td>@c.DeptName</td><td>@c.Credits</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditCourse(c)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("أرشفة مقرر", $"هل تريد أرشفة مقرر {c.CourseName}؟", async () => { await AcademicService.ArchiveCourseAsync(c.CourseId); ToastSvc.ShowInfo("تمت أرشفة المقرر."); })'><i class="bi bi-archive"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+                <Footer><Pagination Page="_coursePage" TotalPages="Math.Max(1, (int)Math.Ceiling(FilteredCourses.Count() / 12.0))" TotalCount="FilteredCourses.Count()" OnPageChanged="p => _coursePage = p" /></Footer>
+            </DataTable>
+        </div>
+    </div>
+}
+else if (_tab == "staff")
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">@(_newStaff.AcademicStaffId == 0 ? "إضافة عضو هيئة تدريس" : "تعديل عضو هيئة تدريس")</h6>
+                <FormField Label="القسم">
+                    <select class="form-select form-select-sm" @bind="_newStaff.DeptId">
+                        @foreach (var d in _departments) { <option value="@d.DeptId">@d.DeptName</option> }
+                    </select>
+                </FormField>
+                <FormField Label="الاسم الكامل" Required="true"><input class="form-control form-control-sm" @bind="_newStaff.Name" /></FormField>
+                <FormField Label="الدرجة العلمية"><input class="form-control form-control-sm" @bind="_newStaff.AcademicRank" /></FormField>
+                <FormField Label="التخصص"><input class="form-control form-control-sm" @bind="_newStaff.Specialization" /></FormField>
+                <FormField Label="الهاتف"><input class="form-control form-control-sm" @bind="_newStaff.Phone" /></FormField>
+                <FormField Label="البريد الإلكتروني"><input class="form-control form-control-sm" @bind="_newStaff.Email" /></FormField>
+                <div class="d-flex gap-2 mt-1">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveStaffAsync">@(_newStaff.AcademicStaffId == 0 ? "حفظ" : "تحديث")</button>
+                    @if (_newStaff.AcademicStaffId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetStaffForm">إلغاء</button> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <FilterPanel><div class="col-md-6"><SearchBar @bind-Value="_staffSearch" Placeholder="بحث بالاسم أو القسم أو التخصص..." /></div></FilterPanel>
+            <DataTable TItem="AcademicStaffDto" Items="FilteredStaff" EmptyTitle="لا يوجد أعضاء هيئة تدريس">
+                <HeaderTemplate><th>الاسم</th><th>القسم</th><th>الدرجة</th><th>التخصص</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="a">
+                    <td class="fw-semibold">@a.Name</td><td>@a.DeptName</td><td>@a.AcademicRank</td><td>@a.Specialization</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditStaff(a)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("أرشفة عضو هيئة تدريس", $"هل تريد أرشفة {a.Name}؟", async () => { await AcademicService.ArchiveAcademicStaffAsync(a.AcademicStaffId); ToastSvc.ShowInfo("تمت الأرشفة."); })'><i class="bi bi-archive"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+}
+else if (_tab == "sections")
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">@(_newSection.SectionId == 0 ? "فتح شعبة دراسية" : "تعديل الشعبة")</h6>
+                <FormField Label="المقرر">
+                    <select class="form-select form-select-sm" @bind="_newSection.CourseId">
+                        <option value="0">اختر المقرر...</option>
+                        @foreach (var c in _courses) { <option value="@c.CourseId">@c.CourseCode - @c.CourseName</option> }
+                    </select>
+                </FormField>
+                <FormField Label="الفصل الدراسي">
+                    <select class="form-select form-select-sm" @bind="_newSection.TermId">
+                        @foreach (var t in _terms) { <option value="@t.TermId">@t.AcademicYearLabel - @t.SemesterName</option> }
+                    </select>
+                </FormField>
+                <FormField Label="المحاضر">
+                    <select class="form-select form-select-sm" @bind="_newSection.AcademicStaffId">
+                        <option value="0">اختر المحاضر...</option>
+                        @foreach (var a in _staff) { <option value="@a.AcademicStaffId">@a.Name</option> }
+                    </select>
+                </FormField>
+                <FormField Label="القاعة">
+                    <select class="form-select form-select-sm" @bind="_newSection.RoomId">
+                        <option value="">القاعة (اختياري)...</option>
+                        @foreach (var r in _rooms) { <option value="@r.RoomId">@r.RoomNumber (@r.RoomType)</option> }
+                    </select>
+                </FormField>
+                <FormField Label="رقم الشعبة"><input class="form-control form-control-sm" @bind="_newSection.SectionNumber" /></FormField>
+                <div class="d-flex gap-2 mt-1">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveSectionAsync">@(_newSection.SectionId == 0 ? "إنشاء الشعبة" : "تحديث")</button>
+                    @if (_newSection.SectionId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetSectionForm">إلغاء</button> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <DataTable TItem="CourseSectionDto" Items="_sections" EmptyTitle="لا توجد شعب مفتوحة">
+                <HeaderTemplate><th>المقرر</th><th>الشعبة</th><th>الفصل</th><th>المحاضر</th><th>القاعة</th><th>المسجلين</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="s">
+                    <td class="fw-semibold">@s.CourseName</td><td>@s.SectionNumber</td><td>@s.TermLabel</td><td>@s.StaffName</td><td>@(s.RoomNumber ?? "-")</td><td>@s.EnrolledCount</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditSection(s)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف شعبة", $"هل تريد حذف شعبة {s.CourseName} ({s.SectionNumber})؟", async () => { await AcademicService.DeleteSectionAsync(s.SectionId); ToastSvc.ShowSuccess("تم حذف الشعبة."); })'><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+}
+else if (_tab == "enroll")
+{
+    <FilterPanel>
+        <div class="col-md-4">
+            <select class="form-select form-select-sm" @bind="_enrollStudentId">
+                <option value="0">اختر الطالب...</option>
+                @foreach (var s in _students) { <option value="@s.StudentId">@s.StudentCode - @s.Name</option> }
+            </select>
+        </div>
+        <div class="col-md-5">
+            <select class="form-select form-select-sm" @bind="_enrollSectionId">
+                <option value="0">اختر الشعبة والمقرر...</option>
+                @foreach (var sec in _sections) { <option value="@sec.SectionId">@sec.CourseName (@sec.SectionNumber) - @sec.StaffName</option> }
+            </select>
+        </div>
+        <div class="col-md-3"><button class="btn btn-primary btn-sm w-100" @onclick="EnrollAsync">تسجيل الطالب</button></div>
+    </FilterPanel>
+
+    <DataTable TItem="EnrollmentDto" Items="_enrollments" EmptyTitle="لا توجد تسجيلات طلاب في الشعب">
+        <HeaderTemplate><th>الكود</th><th>الطالب</th><th>المقرر / الشعبة</th><th>تاريخ التسجيل</th><th>الحالة</th><th>تغيير الحالة</th></HeaderTemplate>
+        <RowTemplate Context="e">
+            <td>@e.StudentCode</td><td>@e.StudentName</td><td>@e.SectionDisplay</td><td>@e.EnrollmentDate.ToString("yyyy-MM-dd")</td>
+            <td><span class="badge bg-info-subtle text-info">@e.EnrollmentStatus</span></td>
+            <td>
+                <select class="form-select form-select-sm" style="width:130px" value="@e.EnrollmentStatus" @onchange='ev => ChangeEnrollmentStatusAsync(e.EnrollmentId, ev.Value?.ToString() ?? "Enrolled")'>
+                    <option value="Enrolled">مسجل (Enrolled)</option>
+                    <option value="Completed">مكتمل (Completed)</option>
+                    <option value="Dropped">منسحب (Dropped)</option>
+                </select>
+            </td>
+        </RowTemplate>
+    </DataTable>
+}
+else if (_tab == "timetable")
+{
+    <div class="row g-3">
+        <div class="col-md-5">
+            <div class="hti-card p-3 mb-3">
+                <h6 class="fw-bold mb-2">@(_newRoom.RoomId == 0 ? "إضافة قاعة / مدرج" : "تعديل قاعة")</h6>
+                <div class="row g-2">
+                    <div class="col-5"><input class="form-control form-control-sm" placeholder="رقم القاعة" @bind="_newRoom.RoomNumber" /></div>
+                    <div class="col-4">
+                        <select class="form-select form-select-sm" @bind="_newRoom.RoomType">
+                            <option value="Classroom">Classroom</option><option value="Hall">Hall</option><option value="Lab">Lab</option>
+                        </select>
+                    </div>
+                    <div class="col-3"><input type="number" class="form-control form-control-sm" placeholder="السعة" @bind="_newRoom.Capacity" /></div>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <button class="btn btn-outline-primary btn-sm flex-fill" @onclick="SaveRoomAsync">@(_newRoom.RoomId == 0 ? "إضافة قاعة" : "تحديث")</button>
+                    @if (_newRoom.RoomId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetRoomForm">إلغاء</button> }
+                </div>
+                <div class="mt-2" style="max-height:140px;overflow-y:auto;">
+                    @foreach (var r in _rooms)
+                    {
+                        <div class="d-flex justify-content-between align-items-center small border-bottom py-1">
+                            <span>@r.RoomNumber (@r.RoomType - سعة @r.Capacity)</span>
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-link p-0 px-1" @onclick="() => EditRoom(r)"><i class="bi bi-pencil"></i></button>
+                                <button class="btn btn-link text-danger p-0 px-1" @onclick='() => AskConfirm("حذف قاعة", $"هل تريد حذف قاعة {r.RoomNumber}؟", async () => { await AcademicService.DeleteRoomAsync(r.RoomId); ToastSvc.ShowSuccess("تم حذف القاعة."); })'><i class="bi bi-trash"></i></button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-2">@(_newTimetable.TimetableId == 0 ? "إضافة حصة بالجدول" : "تعديل حصة")</h6>
+                <select class="form-select form-select-sm mb-2" @bind="_newTimetable.SectionId">
+                    <option value="0">اختر الشعبة...</option>
+                    @foreach (var sec in _sections) { <option value="@sec.SectionId">@sec.CourseName (@sec.SectionNumber)</option> }
+                </select>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <select class="form-select form-select-sm" @bind="_newTimetable.DayOfWeek">
+                            <option value="Saturday">السبت</option><option value="Sunday">الأحد</option><option value="Monday">الاثنين</option>
+                            <option value="Tuesday">الثلاثاء</option><option value="Wednesday">الأربعاء</option><option value="Thursday">الخميس</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <select class="form-select form-select-sm" @bind="_newTimetable.RoomId">
+                            <option value="">القاعة...</option>
+                            @foreach (var r in _rooms) { <option value="@r.RoomId">@r.RoomNumber</option> }
+                        </select>
+                    </div>
+                    <div class="col-6"><input type="time" class="form-control form-control-sm" @bind="_newTimetable.StartTime" /></div>
+                    <div class="col-6"><input type="time" class="form-control form-control-sm" @bind="_newTimetable.EndTime" /></div>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveTimetableAsync">@(_newTimetable.TimetableId == 0 ? "إضافة للجدول" : "تحديث")</button>
+                    @if (_newTimetable.TimetableId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="() => _newTimetable = new()">إلغاء</button> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-7">
+            <DataTable TItem="TimetableDto" Items="_timetables" EmptyTitle="لا توجد حصص مجدولة">
+                <Toolbar><h6 class="fw-bold mb-0">الجدول الدراسي</h6></Toolbar>
+                <HeaderTemplate><th>اليوم</th><th>المقرر</th><th>المحاضر</th><th>القاعة</th><th>من - إلى</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="t">
+                    <td>@t.DayOfWeek</td><td>@t.CourseName</td><td>@t.InstructorName</td><td>@(t.RoomNumber ?? "-")</td><td>@t.StartTime - @t.EndTime</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditTimetable(t)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف حصة", $"هل تريد حذف حصة {t.CourseName} ({t.DayOfWeek})؟", async () => { await AcademicService.DeleteTimetableAsync(t.TimetableId); ToastSvc.ShowSuccess("تم حذف الحصة."); })'><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+}
+else if (_tab == "training")
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">@(_newTraining.TrainingId == 0 ? "تسجيل تدريب ميداني" : "تعديل بيانات التدريب")</h6>
+                <FormField Label="الطالب" Required="true">
+                    <select class="form-select form-select-sm" @bind="_newTraining.StudentId">
+                        <option value="0">اختر الطالب...</option>
+                        @foreach (var s in _students) { <option value="@s.StudentId">@s.StudentCode - @s.Name</option> }
+                    </select>
+                </FormField>
+                <FormField Label="القسم العلمي" Required="true">
+                    <select class="form-select form-select-sm" @bind="_newTraining.DeptId">
+                        @foreach (var d in _departments) { <option value="@d.DeptId">@d.DeptName</option> }
+                    </select>
+                </FormField>
+                <FormField Label="المشرف الأكاديمي">
+                    <select class="form-select form-select-sm" @bind="_newTraining.SupervisorId">
+                        <option value="">اختر المشرف...</option>
+                        @foreach (var a in _staff) { <option value="@a.AcademicStaffId">@a.Name</option> }
+                    </select>
+                </FormField>
+                <FormField Label="عنوان التدريب" Required="true"><input class="form-control form-control-sm" @bind="_newTraining.TrainingName" /></FormField>
+                <FormField Label="جهة التدريب"><input class="form-control form-control-sm" @bind="_newTraining.TrainingProvider" /></FormField>
+                <div class="row g-2">
+                    <div class="col-6"><FormField Label="تاريخ البدء"><input type="date" class="form-control form-control-sm" @bind="_newTraining.StartDate" /></FormField></div>
+                    <div class="col-6"><FormField Label="تاريخ الانتهاء"><input type="date" class="form-control form-control-sm" @bind="_newTraining.EndDate" /></FormField></div>
+                </div>
+                <FormField Label="الحالة">
+                    <select class="form-select form-select-sm" @bind="_newTraining.TrainingStatus">
+                        <option value="Planned">مخطط (Planned)</option><option value="Ongoing">جاري (Ongoing)</option>
+                        <option value="Completed">مكتمل (Completed)</option>
+                    </select>
+                </FormField>
+                <div class="d-flex gap-2 mt-1">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveTrainingAsync">@(_newTraining.TrainingId == 0 ? "حفظ التدريب" : "تحديث")</button>
+                    @if (_newTraining.TrainingId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetTrainingForm">إلغاء</button> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <DataTable TItem="TrainingDto" Items="_trainings" EmptyTitle="لا توجد تدريبات ميدانية مسجلة">
+                <HeaderTemplate><th>الطالب</th><th>القسم</th><th>التدريب</th><th>الجهة</th><th>المشرف</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="tr">
+                    <td class="fw-semibold">@tr.StudentName</td><td>@tr.DeptName</td><td>@tr.TrainingName</td>
+                    <td>@(tr.TrainingProvider ?? "-")</td><td>@(tr.SupervisorName ?? "-")</td>
+                    <td><span class="badge bg-info-subtle text-info">@tr.TrainingStatus</span></td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditTraining(tr)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف تدريب", $"هل تريد حذف تدريب {tr.TrainingName} للطالب {tr.StudentName}؟", async () => { await AcademicService.DeleteTrainingAsync(tr.TrainingId); ToastSvc.ShowSuccess("تم حذف التدريب."); })'><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+}
+else
+{
+    <FilterPanel>
+        <div class="col-md-4"><input class="form-control form-control-sm" placeholder="العام الأكاديمي (2026-2027)" @bind="_newTerm.AcademicYearLabel" /></div>
+        <div class="col-md-3">
+            <select class="form-select form-select-sm" @bind="_newTerm.SemesterName">
+                <option value="First">First</option><option value="Second">Second</option><option value="Summer">Summer</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex align-items-center"><input type="checkbox" class="form-check-input me-2" @bind="_newTerm.IsCurrent" /> <span class="small">الفصل الحالي</span></div>
+        <div class="col-md-2 d-flex gap-1">
+            <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveTermAsync">@(_newTerm.TermId == 0 ? "حفظ" : "تحديث")</button>
+            @if (_newTerm.TermId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetTermForm">x</button> }
+        </div>
+    </FilterPanel>
+
+    <DataTable TItem="AcademicTermDto" Items="_terms" EmptyTitle="لا توجد فصول دراسية">
+        <HeaderTemplate><th>العام الأكاديمي</th><th>الفصل</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+        <RowTemplate Context="t">
+            <td>@t.AcademicYearLabel</td><td>@t.SemesterName</td>
+            <td><span class="badge @(t.IsCurrent ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">@(t.IsCurrent ? "الحالي" : "سابق/قادم")</span></td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" @onclick="() => EditTerm(t)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف فصل دراسي", $"هل تريد حذف الفصل {t.AcademicYearLabel} - {t.SemesterName}؟", async () => { await AcademicService.DeleteTermAsync(t.TermId); ToastSvc.ShowSuccess("تم حذف الفصل الدراسي."); })'><i class="bi bi-trash"></i></button>
+                </div>
+            </td>
+        </RowTemplate>
+    </DataTable>
+}
+
+<ConfirmDialog IsOpen="_confirmAction is not null"
+               Title="@_confirmTitle"
+               Message="@_confirmMessage"
+               ConfirmText="تأكيد"
+               OnConfirm="ExecuteConfirmAsync"
+               OnCancel="() => _confirmAction = null" />
+
+@code {
+    private string _tab = "depts";
+    private string? _courseSearch;
+    private int _coursePage = 1;
+    private string? _staffSearch;
+    private string _confirmTitle = "";
+    private string _confirmMessage = "";
+    private Func<Task>? _confirmAction;
+
+    private List<DepartmentDto> _departments = new();
+    private List<CourseDto> _courses = new();
+    private List<AcademicTermDto> _terms = new();
+    private List<RoomDto> _rooms = new();
+    private List<AcademicStaffDto> _staff = new();
+    private List<CourseSectionDto> _sections = new();
+    private List<EnrollmentDto> _enrollments = new();
+    private List<TimetableDto> _timetables = new();
+    private List<TrainingDto> _trainings = new();
+    private List<StudentListDto> _students = new();
+
+    private DepartmentDto _newDept = new();
+    private CourseDto _newCourse = new() { Credits = 3 };
+    private AcademicStaffDto _newStaff = new();
+    private CourseSectionDto _newSection = new() { SectionNumber = "S1" };
+    private RoomDto _newRoom = new() { RoomType = "Classroom", Capacity = 50 };
+    private TimetableDto _newTimetable = new();
+    private TrainingDto _newTraining = new() { TrainingStatus = "Planned" };
+    private AcademicTermDto _newTerm = new() { AcademicYearLabel = "2026-2027", SemesterName = "Second" };
+    private int _enrollStudentId;
+    private int _enrollSectionId;
+
+    private IEnumerable<CourseDto> FilteredCourses => string.IsNullOrWhiteSpace(_courseSearch)
+        ? _courses
+        : _courses.Where(c => c.CourseCode.Contains(_courseSearch, StringComparison.OrdinalIgnoreCase) || c.CourseName.Contains(_courseSearch, StringComparison.OrdinalIgnoreCase) || c.DeptName.Contains(_courseSearch, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<AcademicStaffDto> FilteredStaff => string.IsNullOrWhiteSpace(_staffSearch)
+        ? _staff
+        : _staff.Where(s => s.Name.Contains(_staffSearch, StringComparison.OrdinalIgnoreCase) || s.DeptName.Contains(_staffSearch, StringComparison.OrdinalIgnoreCase) || (s.Specialization != null && s.Specialization.Contains(_staffSearch, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync() => await LoadAllAsync();
+
+    private async Task LoadAllAsync()
+    {
+        _departments = await AcademicService.GetDepartmentsAsync();
+        _courses = await AcademicService.GetCoursesAsync();
+        _terms = await AcademicService.GetTermsAsync();
+        _rooms = await AcademicService.GetRoomsAsync();
+        _staff = await AcademicService.GetAcademicStaffAsync();
+        _sections = await AcademicService.GetSectionsAsync();
+        _enrollments = await AcademicService.GetEnrollmentsAsync();
+        _timetables = await AcademicService.GetTimetablesAsync();
+        _trainings = await AcademicService.GetTrainingsAsync();
+        _students = (await StudentService.GetStudentsAsync(new StudentFilterQuery { Page = 1, PageSize = 300 })).Items.ToList();
+        if (_newCourse.DeptId == 0 && _departments.Count > 0) _newCourse.DeptId = _departments[0].DeptId;
+        if (_newStaff.DeptId == 0 && _departments.Count > 0) _newStaff.DeptId = _departments[0].DeptId;
+        if (_newTraining.DeptId == 0 && _departments.Count > 0) _newTraining.DeptId = _departments[0].DeptId;
+        if (_newSection.TermId == 0 && _terms.Count > 0) _newSection.TermId = _terms[0].TermId;
+    }
+
+    private void AskConfirm(string title, string message, Func<Task> action)
+    {
+        _confirmTitle = title;
+        _confirmMessage = message;
+        _confirmAction = action;
+    }
+
+    private async Task ExecuteConfirmAsync()
+    {
+        if (_confirmAction is null) return;
+        try { await _confirmAction(); await LoadAllAsync(); }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _confirmAction = null; }
+    }
+
+    private void EditDept(DepartmentDto d) => _newDept = new() { DeptId = d.DeptId, InstituteId = d.InstituteId, DeptCode = d.DeptCode, DeptName = d.DeptName, Description = d.Description };
+    private async Task SaveDeptAsync() { if (string.IsNullOrWhiteSpace(_newDept.DeptName)) return; await AcademicService.SaveDepartmentAsync(_newDept); _newDept = new(); ToastSvc.ShowSuccess("تم حفظ القسم."); await LoadAllAsync(); }
+
+    private void EditCourse(CourseDto c) => _newCourse = new() { CourseId = c.CourseId, DeptId = c.DeptId, CourseCode = c.CourseCode, CourseName = c.CourseName, Credits = c.Credits, AcademicYear = c.AcademicYear };
+    private void ResetCourseForm() => _newCourse = new() { DeptId = _departments.FirstOrDefault()?.DeptId ?? 0, Credits = 3 };
+    private async Task SaveCourseAsync()
+    {
+        var val = await CourseValidator.ValidateAsync(_newCourse);
+        if (!val.IsValid) { ToastSvc.ShowError(val.Errors[0].ErrorMessage); return; }
+        await AcademicService.SaveCourseAsync(_newCourse);
+        ResetCourseForm();
+        ToastSvc.ShowSuccess("تم حفظ المقرر.");
+        await LoadAllAsync();
+    }
+
+    private void EditStaff(AcademicStaffDto a) => _newStaff = new() { AcademicStaffId = a.AcademicStaffId, DeptId = a.DeptId, Name = a.Name, AcademicRank = a.AcademicRank, Specialization = a.Specialization, Phone = a.Phone, Email = a.Email, Salary = a.Salary, HireDate = a.HireDate };
+    private void ResetStaffForm() => _newStaff = new() { DeptId = _departments.FirstOrDefault()?.DeptId ?? 0 };
+    private async Task SaveStaffAsync() { if (string.IsNullOrWhiteSpace(_newStaff.Name)) return; await AcademicService.SaveAcademicStaffAsync(_newStaff); ResetStaffForm(); ToastSvc.ShowSuccess("تم حفظ عضو هيئة التدريس."); await LoadAllAsync(); }
+
+    private void EditSection(CourseSectionDto s) => _newSection = new() { SectionId = s.SectionId, CourseId = s.CourseId, TermId = s.TermId, AcademicStaffId = s.AcademicStaffId, RoomId = s.RoomId, SectionNumber = s.SectionNumber };
+    private void ResetSectionForm() => _newSection = new() { SectionNumber = "S1", TermId = _terms.FirstOrDefault()?.TermId ?? 0 };
+    private async Task SaveSectionAsync() { if (_newSection.CourseId == 0 || _newSection.AcademicStaffId == 0) return; await AcademicService.SaveSectionAsync(_newSection); ResetSectionForm(); ToastSvc.ShowSuccess("تم حفظ الشعبة."); await LoadAllAsync(); }
+
+    private async Task EnrollAsync() { if (_enrollStudentId > 0 && _enrollSectionId > 0) { await AcademicService.EnrollStudentAsync(_enrollStudentId, _enrollSectionId); ToastSvc.ShowSuccess("تم تسجيل الطالب في الشعبة."); await LoadAllAsync(); } }
+    private async Task ChangeEnrollmentStatusAsync(int id, string status) { await AcademicService.UpdateEnrollmentStatusAsync(id, status); ToastSvc.ShowInfo("تم تحديث حالة التسجيل."); await LoadAllAsync(); }
+
+    private void EditRoom(RoomDto r) => _newRoom = new() { RoomId = r.RoomId, RoomNumber = r.RoomNumber, RoomType = r.RoomType, Capacity = r.Capacity };
+    private void ResetRoomForm() => _newRoom = new() { RoomType = "Classroom", Capacity = 50 };
+    private async Task SaveRoomAsync() { if (string.IsNullOrWhiteSpace(_newRoom.RoomNumber)) return; await AcademicService.SaveRoomAsync(_newRoom); ResetRoomForm(); ToastSvc.ShowSuccess("تم حفظ القاعة."); await LoadAllAsync(); }
+
+    private void EditTimetable(TimetableDto t) => _newTimetable = new() { TimetableId = t.TimetableId, SectionId = t.SectionId, DayOfWeek = t.DayOfWeek, RoomId = t.RoomId, StartTime = t.StartTime, EndTime = t.EndTime };
+    private async Task SaveTimetableAsync() { if (_newTimetable.SectionId > 0) { await AcademicService.SaveTimetableAsync(_newTimetable); _newTimetable = new(); ToastSvc.ShowSuccess("تم حفظ الحصة في الجدول."); await LoadAllAsync(); } }
+
+    private void EditTraining(TrainingDto tr) => _newTraining = new() { TrainingId = tr.TrainingId, StudentId = tr.StudentId, DeptId = tr.DeptId, SupervisorId = tr.SupervisorId, TrainingName = tr.TrainingName, TrainingProvider = tr.TrainingProvider, StartDate = tr.StartDate, EndDate = tr.EndDate, TrainingStatus = tr.TrainingStatus };
+    private void ResetTrainingForm() => _newTraining = new() { DeptId = _departments.FirstOrDefault()?.DeptId ?? 0, TrainingStatus = "Planned" };
+    private async Task SaveTrainingAsync() { if (_newTraining.StudentId == 0 || string.IsNullOrWhiteSpace(_newTraining.TrainingName)) { ToastSvc.ShowError("الطالب وعنوان التدريب مطلوبان."); return; } await AcademicService.SaveTrainingAsync(_newTraining); ResetTrainingForm(); ToastSvc.ShowSuccess("تم حفظ التدريب الميداني."); await LoadAllAsync(); }
+
+    private void EditTerm(AcademicTermDto t) => _newTerm = new() { TermId = t.TermId, AcademicYearLabel = t.AcademicYearLabel, SemesterName = t.SemesterName, IsCurrent = t.IsCurrent };
+    private void ResetTermForm() => _newTerm = new() { AcademicYearLabel = "2026-2027", SemesterName = "Second" };
+    private async Task SaveTermAsync() { if (!string.IsNullOrWhiteSpace(_newTerm.AcademicYearLabel)) { await AcademicService.SaveTermAsync(_newTerm); ResetTermForm(); ToastSvc.ShowSuccess("تم حفظ الفصل الدراسي."); await LoadAllAsync(); } }
+}

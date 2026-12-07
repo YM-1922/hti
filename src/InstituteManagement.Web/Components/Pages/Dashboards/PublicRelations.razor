@@ -1,0 +1,129 @@
+@page "/public-relations"
+@attribute [Authorize(Policy = AppPolicies.PublicRelationsAccess)]
+@inject ICampusOperationsService CampusService
+@inject ToastService ToastSvc
+
+<PageTitle>العلاقات العامة | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة العلاقات العامة"
+            Description="الإعلانات الرسمية، الفعاليات، الشراكات، والاتصالات — رئيس الإدارة: ياسر رجائي"
+            Icon="bi-megaphone-fill"
+            Breadcrumbs="@(new() { new("العلاقات العامة") })">
+    <Actions>
+        <button class="btn btn-primary btn-sm" @onclick="OpenNewModal"><i class="bi bi-plus-lg me-1"></i> نشر إعلان / فعالية</button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><StatCard Title="إجمالي الإعلانات" Value="@_items.Count.ToString()" Icon="bi-megaphone-fill" /></div>
+    <div class="col-md-4"><StatCard Title="الشراكات والبروتوكولات" Value="@_items.Count(x => !string.IsNullOrWhiteSpace(x.PartnerOrganization)).ToString()" Icon="bi-handshake" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-md-4"><StatCard Title="المنشورة حالياً" Value="@_items.Count(x => x.IsPublished).ToString()" Icon="bi-check-circle-fill" IconBgClass="bg-success-subtle text-success" /></div>
+</div>
+
+<FilterPanel>
+    <div class="col-md-5"><SearchBar @bind-Value="_search" Placeholder="بحث في الإعلانات أو الشراكات..." /></div>
+    <div class="col-md-3">
+        <select class="form-select form-select-sm" @bind="_catFilter">
+            <option value="">كل التصنيفات</option>
+            <option value="إعلان رسمي">إعلان رسمي</option>
+            <option value="فعالية ومؤتمر">فعالية ومؤتمر</option>
+            <option value="شراكة وبروتوكول">شراكة وبروتوكول</option>
+        </select>
+    </div>
+</FilterPanel>
+
+<DataTable TItem="PublicAnnouncementDto" Items="FilteredItems" IsLoading="_loading" EmptyTitle="لا توجد إعلانات أو فعاليات منشورة">
+    <HeaderTemplate><th>العنوان</th><th>التصنيف</th><th>الجهة الشريكة</th><th>تاريخ الفعالية</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+    <RowTemplate Context="item">
+        <td>
+            <div class="fw-bold">@item.Title</div>
+            <div class="small text-muted text-truncate" style="max-width:340px;">@item.Content</div>
+        </td>
+        <td><span class="badge bg-primary-subtle text-primary">@item.Category</span></td>
+        <td>@(item.PartnerOrganization ?? "-")</td>
+        <td>@(item.EventDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+        <td><span class="badge @(item.IsPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">@(item.IsPublished ? "منشور" : "مسودة")</span></td>
+        <td>
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-primary" @onclick="() => EditItem(item)"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-outline-danger" @onclick="() => _deleteTarget = item"><i class="bi bi-trash"></i></button>
+            </div>
+        </td>
+    </RowTemplate>
+</DataTable>
+
+<Modal IsOpen="_showModal" Title="@(_newItem.AnnouncementId == 0 ? "نشر إعلان أو فعالية جديدة" : "تعديل الإعلان")" SizeClass="modal-md" OnClose="() => _showModal = false">
+    <ChildContent>
+        <FormField Label="العنوان" Required="true"><input class="form-control" @bind="_newItem.Title" /></FormField>
+        <FormField Label="التصنيف">
+            <select class="form-select" @bind="_newItem.Category">
+                <option value="إعلان رسمي">إعلان رسمي</option>
+                <option value="فعالية ومؤتمر">فعالية ومؤتمر</option>
+                <option value="شراكة وبروتوكول">شراكة وبروتوكول</option>
+            </select>
+        </FormField>
+        <FormField Label="الجهة الشريكة"><input class="form-control" @bind="_newItem.PartnerOrganization" /></FormField>
+        <FormField Label="تاريخ الفعالية"><input type="date" class="form-control" @bind="_newItem.EventDate" /></FormField>
+        <div class="form-check mb-2">
+            <input type="checkbox" class="form-check-input" @bind="_newItem.IsPublished" id="prPub" />
+            <label class="form-check-label small" for="prPub">نشر للجمهور (Published)</label>
+        </div>
+        <FormField Label="المحتوى" Required="true"><textarea class="form-control" rows="4" @bind="_newItem.Content"></textarea></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveAsync">حفظ الإعلان</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_deleteTarget is not null" Title="حذف إعلان"
+               Message="@($"هل تريد حذف الإعلان ({_deleteTarget?.Title})؟")" ConfirmText="حذف"
+               OnConfirm="ConfirmDeleteAsync" OnCancel="() => _deleteTarget = null" />
+
+@code {
+    private bool _loading = true;
+    private bool _showModal;
+    private string? _search;
+    private string? _catFilter;
+    private PublicAnnouncementDto? _deleteTarget;
+    private List<PublicAnnouncementDto> _items = new();
+    private PublicAnnouncementDto _newItem = new() { Category = "إعلان رسمي", IsPublished = true };
+
+    private IEnumerable<PublicAnnouncementDto> FilteredItems => _items.Where(i =>
+        (string.IsNullOrWhiteSpace(_search) || i.Title.Contains(_search, StringComparison.OrdinalIgnoreCase) || (i.PartnerOrganization != null && i.PartnerOrganization.Contains(_search, StringComparison.OrdinalIgnoreCase))) &&
+        (string.IsNullOrWhiteSpace(_catFilter) || i.Category == _catFilter));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _items = await CampusService.GetAnnouncementsAsync();
+        _loading = false;
+    }
+
+    private void OpenNewModal() { _newItem = new() { Category = "إعلان رسمي", IsPublished = true }; _showModal = true; }
+    private void EditItem(PublicAnnouncementDto item)
+    {
+        _newItem = new() { AnnouncementId = item.AnnouncementId, Title = item.Title, Content = item.Content, Category = item.Category, TargetAudience = item.TargetAudience, EventDate = item.EventDate, PartnerOrganization = item.PartnerOrganization, IsPublished = item.IsPublished };
+        _showModal = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newItem.Title) || string.IsNullOrWhiteSpace(_newItem.Content)) return;
+        await CampusService.SaveAnnouncementAsync(_newItem);
+        _showModal = false;
+        ToastSvc.ShowSuccess("تم حفظ الإعلان بنجاح.");
+        await LoadAsync();
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null) return;
+        await CampusService.DeleteAnnouncementAsync(_deleteTarget.AnnouncementId);
+        _deleteTarget = null;
+        ToastSvc.ShowSuccess("تم حذف الإعلان.");
+        await LoadAsync();
+    }
+}

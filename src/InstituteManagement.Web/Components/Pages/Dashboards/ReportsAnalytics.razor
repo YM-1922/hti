@@ -1,0 +1,85 @@
+@page "/reports"
+@attribute [Authorize(Policy = AppPolicies.LeadershipAccess)]
+@inject IDashboardService DashboardService
+@inject IExamControlService ExamService
+@inject ILibraryService LibraryService
+@inject ILaboratoryService LabService
+
+<PageTitle>التقارير والتحليلات | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="مركز التقارير والتحليلات الديناميكية"
+            Description="تقارير حية محسوبة من SQL Server مع التصدير إلى Excel وPDF"
+            Icon="bi-file-earmark-bar-graph-fill"
+            Breadcrumbs="@(new() { new("التقارير والتحليلات") })">
+    <Actions>
+        <a href="/api/export/students/excel" target="_blank" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i> الطلاب Excel</a>
+        <a href="/api/export/students/pdf" target="_blank" class="btn btn-outline-danger btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i> الطلاب PDF</a>
+        <a href="/api/export/payments/excel" target="_blank" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i> المالية Excel</a>
+        <a href="/api/export/payments/pdf" target="_blank" class="btn btn-outline-danger btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i> المالية PDF</a>
+        <a href="/api/export/results/pdf" target="_blank" class="btn btn-outline-primary btn-sm"><i class="bi bi-clipboard2-check me-1"></i> النتائج PDF</a>
+    </Actions>
+</PageHeader>
+
+@if (_loading)
+{
+    <LoadingSpinner />
+}
+else if (_overview is not null)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-4"><StatCard Title="نسبة النجاح بالامتحانات" Value="@($"{_examStats.PassRate}%")" Description="@($"ناجح: {_examStats.PassCount} | راسب: {_examStats.FailCount}")" Icon="bi-clipboard2-check-fill" IconBgClass="bg-success-subtle text-success" /></div>
+        <div class="col-md-4"><StatCard Title="عناوين المكتبة / المتأخرات" Value="@($"{_booksCount} / {_overdueCount}")" Description="الإجمالي والكتب المتأخرة" Icon="bi-book-half" IconBgClass="bg-info-subtle text-info" /></div>
+        <div class="col-md-4"><StatCard Title="أجهزة المعامل / الصيانة" Value="@($"{_equipCount} / {_maintCount}")" Description="تحتاج صيانة أو تالفة" Icon="bi-cpu-fill" IconBgClass="bg-warning-subtle text-warning" /></div>
+    </div>
+
+    <div class="hti-card p-3 mb-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-download text-primary me-2"></i>مركز تنزيل التقارير الرسمية المعتمدة (مذيلة بشعار المعهد)</h6>
+        <div class="row g-2 small">
+            <div class="col-md-4 col-lg-2"><a href="/api/export/students/pdf" target="_blank" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-file-earmark-pdf me-1"></i> الطلاب PDF</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/payments/pdf" target="_blank" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-file-earmark-pdf me-1"></i> المالية PDF</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/results/pdf" target="_blank" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-file-earmark-pdf me-1"></i> النتائج PDF</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/library/pdf" target="_blank" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-file-earmark-pdf me-1"></i> المكتبة PDF</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/labs/pdf" target="_blank" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-file-earmark-pdf me-1"></i> المعامل PDF</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/attendance/pdf" target="_blank" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-file-earmark-pdf me-1"></i> الحضور PDF</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/students/excel" target="_blank" class="btn btn-outline-success btn-sm w-100"><i class="bi bi-file-earmark-excel me-1"></i> الطلاب Excel</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/payments/excel" target="_blank" class="btn btn-outline-success btn-sm w-100"><i class="bi bi-file-earmark-excel me-1"></i> المالية Excel</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/results/excel" target="_blank" class="btn btn-outline-success btn-sm w-100"><i class="bi bi-file-earmark-excel me-1"></i> النتائج Excel</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/library/excel" target="_blank" class="btn btn-outline-success btn-sm w-100"><i class="bi bi-file-earmark-excel me-1"></i> المكتبة Excel</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/labs/excel" target="_blank" class="btn btn-outline-success btn-sm w-100"><i class="bi bi-file-earmark-excel me-1"></i> المعامل Excel</a></div>
+            <div class="col-md-4 col-lg-2"><a href="/api/export/attendance/excel" target="_blank" class="btn btn-outline-success btn-sm w-100"><i class="bi bi-file-earmark-excel me-1"></i> الحضور Excel</a></div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <ChartWidget Title="توزيع الطلاب حسب الأقسام" ChartType="donut"
+                         Items="@(_overview.StudentsByDepartment.Select(d => new ChartWidget.ChartItem(d.DeptName, d.StudentCount)).ToList())" />
+        </div>
+        <div class="col-lg-6">
+            <ChartWidget Title="التحصيلات المالية الشهرية" ChartType="bar" IsCurrency="true"
+                         Items="@(_overview.MonthlyCollections.Select(m => new ChartWidget.ChartItem(m.MonthLabel, m.Amount)).ToList())" />
+        </div>
+    </div>
+}
+
+@code {
+    private bool _loading = true;
+    private DashboardOverviewDto? _overview;
+    private ExamAnalyticsDto _examStats = new();
+    private int _booksCount;
+    private int _overdueCount;
+    private int _equipCount;
+    private int _maintCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _overview = await DashboardService.GetOverviewAsync();
+        _examStats = await ExamService.GetExamAnalyticsAsync();
+        _booksCount = (await LibraryService.GetBooksAsync()).Count;
+        _overdueCount = (await LibraryService.GetBorrowingsAsync(overdueOnly: true)).Count;
+        var eq = await LabService.GetEquipmentAsync();
+        _equipCount = eq.Count;
+        _maintCount = eq.Count(x => x.EquipmentCondition == "Needs Maintenance" || x.EquipmentCondition == "Damaged");
+        _loading = false;
+    }
+}

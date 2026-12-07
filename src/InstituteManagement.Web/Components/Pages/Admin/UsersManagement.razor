@@ -1,0 +1,337 @@
+@page "/admin/users"
+@page "/admin/roles"
+@attribute [Authorize(Policy = AppPolicies.SuperAdminOnly)]
+@inject IAdminGovernanceService AdminService
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthProvider
+@inject ToastService ToastSvc
+
+<PageTitle>إدارة المستخدمين والصلاحيات | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة المستخدمين والأدوار والصلاحيات"
+            Description="إنشاء حسابات الموظفين وأعضاء هيئة التدريس وتحديد نطاق كل إدارة"
+            Icon="bi-people"
+            Breadcrumbs="@(new() { new("إدارة المستخدمين") })">
+    <Actions>
+        <button class="btn btn-primary btn-sm" @onclick="() => _showCreateModal = true">
+            <i class="bi bi-person-plus-fill me-1"></i> إضافة مستخدم جديد
+        </button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><StatCard Title="إجمالي الحسابات" Value="@_users.Count.ToString()" Icon="bi-people-fill" /></div>
+    <div class="col-md-4"><StatCard Title="الحسابات النشطة" Value="@_users.Count(u => u.IsActive).ToString()" Icon="bi-person-check-fill" IconBgClass="bg-success-subtle text-success" ValueClass="text-success" /></div>
+    <div class="col-md-4"><StatCard Title="الأدوار المعرّفة" Value="@AppRoles.AllRoles.Length.ToString()" Icon="bi-key-fill" IconBgClass="bg-info-subtle text-info" /></div>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><button class="nav-link @(_tab == "users" ? "active" : "")" @onclick='() => _tab = "users"'>حسابات المستخدمين</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "roles" ? "active" : "")" @onclick='() => _tab = "roles"'>مصفوفة الأدوار والصلاحيات</button></li>
+</ul>
+
+@if (_tab == "users")
+{
+    <FilterPanel>
+        <div class="col-md-5">
+            <SearchBar @bind-Value="_search" Placeholder="بحث بالاسم أو البريد أو الدور..." OnSearch="ApplyFilter" />
+        </div>
+        <div class="col-md-3">
+            <select class="form-select form-select-sm" @bind="_roleFilter" @bind:after="ApplyFilter">
+                <option value="">كل الأدوار</option>
+                @foreach (var r in AppRoles.AllRoles) { <option value="@r">@r</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-outline-secondary btn-sm w-100" @onclick="LoadAsync">تحديث</button>
+        </div>
+    </FilterPanel>
+
+    <DataTable TItem="UserAccountDto" Items="_filteredUsers" IsLoading="_loading" EmptyTitle="لا توجد حسابات مطابقة">
+        <HeaderTemplate>
+            <th>الاسم</th>
+            <th>البريد الإلكتروني</th>
+            <th>الدور</th>
+            <th>نطاق الإدارة</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+        </HeaderTemplate>
+        <RowTemplate Context="u">
+            <td class="fw-semibold">@u.FullName</td>
+            <td>@u.Email</td>
+            <td><span class="badge bg-primary-subtle text-primary">@string.Join(", ", u.Roles)</span></td>
+            <td><span class="badge bg-info-subtle text-info">@(u.DepartmentScope ?? "-")</span></td>
+            <td>
+                <span class="badge @(u.IsActive ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">
+                    @(u.IsActive ? "نشط" : "معطل")
+                </span>
+            </td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" @onclick="() => OpenEditRole(u)" title="تعديل الدور والنطاق">
+                        <i class="bi bi-shield-check"></i>
+                    </button>
+                    <button class="btn btn-outline-warning" @onclick="() => OpenResetPassword(u)" title="إعادة تعيين كلمة المرور">
+                        <i class="bi bi-key"></i>
+                    </button>
+                    <button class="btn btn-outline-secondary" @onclick="() => ToggleAsync(u)">
+                        @(u.IsActive ? "تعطيل" : "تفعيل")
+                    </button>
+                    <button class="btn btn-outline-danger" @onclick="() => _deleteTarget = u" title="حذف الحساب">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </td>
+        </RowTemplate>
+    </DataTable>
+}
+else
+{
+    <div class="hti-card p-3">
+        <h6 class="fw-bold mb-3">سياسات الوصول لكل دور ونطاق إداري</h6>
+        <div class="table-responsive">
+            <table class="table hti-table table-sm">
+                <thead><tr><th>الدور (Role)</th><th>الوصف الوظيفي</th><th>نطاق الوصول</th></tr></thead>
+                <tbody>
+                    <tr><td class="fw-bold">SuperAdmin</td><td>مدير النظام الرئيسي</td><td>وصول كامل لجميع الـ 15 لوحة وإدارة المستخدمين وسجل التدقيق والإعدادات</td></tr>
+                    <tr><td class="fw-bold">Dean</td><td>عميد المعهد</td><td>متابعة الأداء العام ومجلس الإدارة والتقارير التحليلية وكافة الإدارات</td></tr>
+                    <tr><td class="fw-bold">DepartmentManager</td><td>مدير إدارة</td><td>إدارة كاملة للإدارة المحددة في DepartmentScope</td></tr>
+                    <tr><td class="fw-bold">Employee</td><td>موظف إداري</td><td>تشغيل العمليات اليومية للإدارة التابع لها فقط</td></tr>
+                    <tr><td class="fw-bold">AcademicStaff</td><td>عضو هيئة تدريس</td><td>الشعب الدراسية، الحضور، الجداول، والمعامل</td></tr>
+                    <tr><td class="fw-bold">Student</td><td>طالب</td><td>بوابة الطالب الشخصية فقط (الملف والنتائج المعتمدة والمصروفات)</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<Modal IsOpen="_showCreateModal" Title="إضافة مستخدم جديد" SizeClass="modal-md" OnClose="() => _showCreateModal = false">
+    <ChildContent>
+        <FormField Label="الاسم الكامل" Required="true"><input class="form-control" @bind="_newUser.FullName" /></FormField>
+        <FormField Label="البريد الإلكتروني" Required="true"><input class="form-control" type="email" @bind="_newUser.Email" /></FormField>
+        <FormField Label="كلمة المرور" Required="true" HelpText="6 أحرف على الأقل وتتضمن رقم"><input class="form-control" type="password" @bind="_newUser.Password" /></FormField>
+        <FormField Label="الدور (Role)" Required="true">
+            <select class="form-select" @bind="_newUser.Role">
+                @foreach (var r in AppRoles.AllRoles) { <option value="@r">@r</option> }
+            </select>
+        </FormField>
+        <FormField Label="نطاق القسم / الإدارة">
+            <select class="form-select" @bind="_newUser.DepartmentScope">
+                <option value="All">All (كافة الإدارات)</option>
+                <option value="Dean">Dean (عميد المعهد)</option>
+                <option value="StudentAffairs">StudentAffairs (شؤون الطلاب)</option>
+                <option value="FinancialAffairs">FinancialAffairs (الشؤون المالية)</option>
+                <option value="AcademicAffairs">AcademicAffairs (الشؤون الأكاديمية)</option>
+                <option value="ExamsControl">ExamsControl (الامتحانات والكنترول)</option>
+                <option value="AcademicStaff">AcademicStaff (هيئة التدريس)</option>
+                <option value="PublicRelations">PublicRelations (العلاقات العامة)</option>
+                <option value="Marketing">Marketing (التسويق)</option>
+                <option value="YouthCare">YouthCare (رعاية الشباب)</option>
+                <option value="Security">Security (الأمن والسلامة)</option>
+                <option value="Library">Library (المكتبة)</option>
+                <option value="Laboratories">Laboratories (المعامل)</option>
+                <option value="IT">IT (تكنولوجيا المعلومات)</option>
+                <option value="Cafeteria">Cafeteria (الكافتيريا)</option>
+            </select>
+        </FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showCreateModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" disabled="@_busy" @onclick="CreateUserAsync">حفظ الحساب</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showEditRoleModal" Title="تعديل دور ونطاق المستخدم" SizeClass="modal-md" OnClose="() => _showEditRoleModal = false">
+    <ChildContent>
+        <FormField Label="الدور الجديد">
+            <select class="form-select" @bind="_editRole">
+                @foreach (var r in AppRoles.AllRoles) { <option value="@r">@r</option> }
+            </select>
+        </FormField>
+        <FormField Label="نطاق الإدارة">
+            <input class="form-control" @bind="_editScope" />
+        </FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showEditRoleModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveRoleAsync">حفظ التعديل</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showResetModal" Title="@($"تغيير كلمة المرور — {_resetUserName}")" SizeClass="modal-sm" OnClose="() => _showResetModal = false">
+    <ChildContent>
+        <FormField Label="كلمة المرور الجديدة" Required="true" HelpText="6 أحرف على الأقل وتتضمن رقم">
+            <input type="password" class="form-control" @bind="_resetPassword" />
+        </FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showResetModal = false">إلغاء</button>
+        <button class="btn btn-warning btn-sm" disabled="@_busy" @onclick="SaveResetPasswordAsync">اعتماد كلمة المرور</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_deleteTarget is not null"
+               Title="تأكيد حذف الحساب"
+               Message="@($"هل تريد حذف حساب ({_deleteTarget?.FullName} - {_deleteTarget?.Email}) نهائياً؟")"
+               ConfirmText="حذف نهائي"
+               IsBusy="_busy"
+               OnConfirm="ConfirmDeleteUserAsync"
+               OnCancel="() => _deleteTarget = null" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+
+    private string _tab = "users";
+    private bool _loading = true;
+    private bool _busy;
+    private bool _showCreateModal;
+    private bool _showEditRoleModal;
+    private bool _showResetModal;
+    private UserAccountDto? _deleteTarget;
+    private string _resetUserId = "";
+    private string _resetUserName = "";
+    private string _resetPassword = "";
+    private List<UserAccountDto> _users = new();
+    private List<UserAccountDto> _filteredUsers = new();
+    private string? _search;
+    private string? _roleFilter;
+    private CreateUserAccountDto _newUser = new() { Role = AppRoles.Employee, DepartmentScope = "StudentAffairs" };
+    private string _editUserId = "";
+    private string _editRole = "";
+    private string? _editScope;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SyncTabFromRoute();
+        await LoadAsync();
+    }
+
+    protected override void OnParametersSet() => SyncTabFromRoute();
+
+    private void SyncTabFromRoute()
+    {
+        var path = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].TrimEnd('/');
+        _tab = (path.Equals("/admin/roles", StringComparison.OrdinalIgnoreCase) || TabQuery == "roles")
+            ? "roles"
+            : "users";
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _users = await AdminService.GetUsersAsync();
+        ApplyFilter();
+        _loading = false;
+    }
+
+    private void ApplyFilter()
+    {
+        var q = _users.AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(_search))
+            q = q.Where(u => u.FullName.Contains(_search, StringComparison.OrdinalIgnoreCase) || u.Email.Contains(_search, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(_roleFilter))
+            q = q.Where(u => u.Roles.Contains(_roleFilter));
+        _filteredUsers = q.ToList();
+    }
+
+    private async Task CreateUserAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var (ok, err) = await AdminService.CreateUserAsync(_newUser);
+            if (ok)
+            {
+                ToastSvc.ShowSuccess("تم إنشاء الحساب بنجاح.");
+                _newUser = new() { Role = AppRoles.Employee, DepartmentScope = "StudentAffairs" };
+                _showCreateModal = false;
+                await LoadAsync();
+            }
+            else ToastSvc.ShowError(err ?? "تعذر إنشاء الحساب.");
+        }
+        finally { _busy = false; }
+    }
+
+    private void OpenEditRole(UserAccountDto u)
+    {
+        _editUserId = u.Id;
+        _editRole = u.Roles.FirstOrDefault() ?? AppRoles.Employee;
+        _editScope = u.DepartmentScope;
+        _showEditRoleModal = true;
+    }
+
+    private async Task SaveRoleAsync()
+    {
+        await AdminService.UpdateUserRoleAsync(_editUserId, _editRole, _editScope);
+        _showEditRoleModal = false;
+        ToastSvc.ShowSuccess("تم تحديث الصلاحية والنطاق.");
+        await LoadAsync();
+    }
+
+    private async Task ToggleAsync(UserAccountDto u)
+    {
+        await AdminService.ToggleUserStatusAsync(u.Id, !u.IsActive);
+        ToastSvc.ShowInfo(u.IsActive ? "تم تعطيل الحساب." : "تم تفعيل الحساب.");
+        await LoadAsync();
+    }
+
+    private void OpenResetPassword(UserAccountDto u)
+    {
+        _resetUserId = u.Id;
+        _resetUserName = u.FullName;
+        _resetPassword = "";
+        _showResetModal = true;
+    }
+
+    private async Task SaveResetPasswordAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_resetPassword) || _resetPassword.Length < 6)
+        {
+            ToastSvc.ShowError("كلمة المرور يجب أن تكون 6 أحرف على الأقل.");
+            return;
+        }
+        _busy = true;
+        try
+        {
+            var auth = await AuthProvider.GetAuthenticationStateAsync();
+            var actorId = auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var actorName = auth.User.FindFirst("FullName")?.Value ?? auth.User.Identity?.Name;
+            var (ok, err) = await AdminService.ResetPasswordAsync(_resetUserId, _resetPassword, actorId, actorName);
+            if (ok)
+            {
+                _showResetModal = false;
+                ToastSvc.ShowSuccess("تم تحديث كلمة المرور بنجاح.");
+            }
+            else ToastSvc.ShowError(err ?? "تعذر تغيير كلمة المرور.");
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ConfirmDeleteUserAsync()
+    {
+        if (_deleteTarget is null) return;
+        _busy = true;
+        try
+        {
+            var auth = await AuthProvider.GetAuthenticationStateAsync();
+            var actorId = auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var actorName = auth.User.FindFirst("FullName")?.Value ?? auth.User.Identity?.Name;
+            if (_deleteTarget.Id == actorId)
+            {
+                ToastSvc.ShowError("لا يمكنك حذف الحساب النشط الحالي.");
+                _deleteTarget = null;
+                return;
+            }
+            var (ok, err) = await AdminService.DeleteUserAsync(_deleteTarget.Id, actorId, actorName);
+            _deleteTarget = null;
+            if (ok)
+            {
+                ToastSvc.ShowSuccess("تم حذف المستخدم.");
+                await LoadAsync();
+            }
+            else ToastSvc.ShowError(err ?? "تعذر حذف المستخدم.");
+        }
+        finally { _busy = false; }
+    }
+}

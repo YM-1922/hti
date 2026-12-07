@@ -1,23 +1,311 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AppUiState UiState
+@inject IAdminGovernanceService AdminService
+@inject INotificationBroadcaster NotificationBroadcaster
+@inject ToastService ToastSvc
+@inject IJSRuntime JS
+@inject NavigationManager Nav
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+<div class="hti-shell @(_sidebarCollapsed ? "sidebar-collapsed" : "")" dir="@UiState.Direction">
+    <div class="hti-mobile-backdrop @(_sidebarOpen ? "show" : "")" @onclick="() => _sidebarOpen = false"></div>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
+    <aside class="hti-sidebar @(_sidebarCollapsed ? "collapsed" : "") @(_sidebarOpen ? "open" : "")">
+        <NavMenu IsCollapsed="_sidebarCollapsed"
+                 OnToggleCollapse="() => _sidebarCollapsed = !_sidebarCollapsed"
+                 OnItemClicked="() => _sidebarOpen = false" />
+    </aside>
 
-        <article class="content px-4">
+    <div class="hti-main">
+        <header class="hti-topbar">
+            <div class="d-flex align-items-center gap-3 min-w-0">
+                <button class="btn btn-outline-secondary btn-sm d-lg-none" @onclick="() => _sidebarOpen = !_sidebarOpen" aria-label="Menu">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <div class="d-none d-sm-block">
+                    <InstituteLogo Size="36" ShowTitle="false" ShowEnglishTitle="false" LightBackground="true" />
+                </div>
+                <div class="min-w-0">
+                    <div class="fw-bold text-truncate" style="font-size: 1rem;">@_currentPageTitle</div>
+                    <nav aria-label="breadcrumb" class="d-none d-sm-block">
+                        <ol class="breadcrumb mb-0" style="font-size: 0.74rem;">
+                            <li class="breadcrumb-item"><a href="/" class="text-decoration-none">@UiState.T("الرئيسية", "Home")</a></li>
+                            @if (_currentPageTitle != UiState.T("لوحة التحكم الرئيسية", "Main Dashboard"))
+                            {
+                                <li class="breadcrumb-item active">@_currentPageTitle</li>
+                            }
+                        </ol>
+                    </nav>
+                </div>
+            </div>
+
+            <div class="d-none d-xl-flex align-items-center" style="width: 280px;">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-transparent"><i class="bi bi-search text-muted"></i></span>
+                    <input class="form-control" @bind="_quickSearch" @onkeydown="OnQuickSearchKeyDown"
+                           placeholder="@UiState.T("بحث سريع عن طالب (كود/اسم)...", "Quick student search...")" />
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-sm btn-outline-secondary" @onclick="ToggleLanguageAsync" title="Switch Language">
+                    <i class="bi bi-translate me-1"></i>@(UiState.IsArabic ? "EN" : "عربي")
+                </button>
+
+                <button class="btn btn-sm btn-outline-secondary" @onclick="ToggleThemeAsync" title="Light/Dark Mode">
+                    <i class="bi @(UiState.IsDarkMode ? "bi-sun-fill text-warning" : "bi-moon-stars-fill")"></i>
+                </button>
+
+                <div class="position-relative">
+                    <button class="btn btn-sm btn-outline-secondary position-relative" @onclick="ToggleNotifications" aria-label="Notifications">
+                        <i class="bi bi-bell-fill"></i>
+                        @if (_unreadCount > 0)
+                        {
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.65rem;">
+                                @_unreadCount
+                            </span>
+                        }
+                    </button>
+                    @if (_showNotifications)
+                    {
+                        <div class="hti-card position-absolute mt-2 p-3 shadow-lg" style="width: 330px; inset-inline-end: 0; z-index: 1055;">
+                            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                                <span class="fw-bold small"><i class="bi bi-bell me-1 text-primary"></i>@UiState.T("الإشعارات", "Notifications")</span>
+                                <button class="btn btn-link btn-sm p-0 text-muted" @onclick="() => _showNotifications = false">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                            @if (_notifications.Count == 0)
+                            {
+                                <div class="text-muted small py-3 text-center">@UiState.T("لا توجد إشعارات حالياً", "No notifications")</div>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-column gap-2" style="max-height: 280px; overflow-y: auto;">
+                                    @foreach (var n in _notifications)
+                                    {
+                                        <div class="p-2 rounded border @(n.IsRead ? "opacity-75" : "border-primary bg-primary-subtle bg-opacity-10")"
+                                             style="cursor:pointer;" @onclick="() => MarkReadAsync(n)">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="fw-semibold small">@n.Title</span>
+                                                <span class="badge bg-info-subtle text-info" style="font-size:0.68rem;">@n.NotificationType</span>
+                                            </div>
+                                            <div class="text-muted" style="font-size: 0.78rem;">@n.Message</div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <AuthorizeView>
+                    <Authorized>
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-outline-primary dropdown-toggle d-flex align-items-center gap-2"
+                                    type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <span class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold"
+                                      style="width:24px;height:24px;font-size:0.75rem;">
+                                    @GetInitials(context.User.FindFirst("FullName")?.Value ?? context.User.Identity?.Name)
+                                </span>
+                                <span class="d-none d-md-inline text-truncate" style="max-width:140px;">
+                                    @(context.User.FindFirst("FullName")?.Value ?? context.User.Identity?.Name)
+                                </span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow border-0 p-2" style="min-width: 230px; border-radius: 12px;">
+                                <li class="px-2 py-1 border-bottom mb-1">
+                                    <div class="fw-bold small">@(context.User.FindFirst("FullName")?.Value ?? context.User.Identity?.Name)</div>
+                                    <div class="text-muted" style="font-size:0.75rem;">
+                                        @GetPrimaryRole(context.User) • @(context.User.FindFirst("DepartmentScope")?.Value ?? "General")
+                                    </div>
+                                </li>
+                                <AuthorizeView Roles="SuperAdmin" Context="adminCtx">
+                                    <li><a class="dropdown-item rounded small" href="/admin/settings"><i class="bi bi-sliders me-2"></i>@UiState.T("إعدادات النظام", "Settings")</a></li>
+                                    <li><a class="dropdown-item rounded small" href="/admin/users"><i class="bi bi-people me-2"></i>@UiState.T("إدارة المستخدمين", "Users")</a></li>
+                                </AuthorizeView>
+                                <AuthorizeView Roles="Student" Context="studCtx">
+                                    <li><a class="dropdown-item rounded small" href="/student-portal"><i class="bi bi-person-badge me-2"></i>@UiState.T("ملفي الشخصي", "My Profile")</a></li>
+                                </AuthorizeView>
+                                <li><hr class="dropdown-divider my-1" /></li>
+                                <li>
+                                    <form method="post" action="/auth/logout" class="m-0">
+                                        <button type="submit" class="dropdown-item rounded small text-danger fw-semibold">
+                                            <i class="bi bi-box-arrow-right me-2"></i>@UiState.T("تسجيل الخروج", "Logout")
+                                        </button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a href="/Account/Login" class="btn btn-sm btn-primary">@UiState.T("تسجيل الدخول", "Login")</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </header>
+
+        <main class="hti-content">
             @Body
-        </article>
-    </main>
+        </main>
+    </div>
 </div>
+
+<ToastNotification />
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    حدث خطأ غير متوقع / An unhandled error has occurred.
+    <a href="." class="reload">إعادة تحميل / Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private bool _sidebarOpen;
+    private bool _sidebarCollapsed;
+    private bool _showNotifications;
+    private string? _quickSearch;
+    private string _currentPageTitle = "لوحة التحكم الرئيسية";
+    private List<NotificationDto> _notifications = new();
+    private int _unreadCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        UiState.OnChange += HandleStateChange;
+        NotificationBroadcaster.OnNotification += HandleLiveNotification;
+        Nav.LocationChanged += OnLocationChanged;
+        UpdatePageTitle();
+        await RefreshNotificationsAsync();
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        UpdatePageTitle();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void UpdatePageTitle()
+    {
+        var path = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].TrimEnd('/');
+        _currentPageTitle = path.ToLowerInvariant() switch
+        {
+            "/" => UiState.T("لوحة التحكم الرئيسية", "Main Dashboard"),
+            "/dean" => UiState.T("لوحة عميد المعهد", "Dean Dashboard"),
+            "/student-affairs" => UiState.T("إدارة شؤون الطلاب", "Student Affairs"),
+            "/financial-affairs" => UiState.T("الشؤون المالية", "Financial Affairs"),
+            "/academic-affairs" => UiState.T("الشؤون الأكاديمية", "Academic Affairs"),
+            "/exams-control" => UiState.T("الامتحانات والكنترول", "Exams & Control"),
+            "/academic-staff" => UiState.T("بوابة أعضاء هيئة التدريس", "Academic Staff Portal"),
+            "/public-relations" => UiState.T("العلاقات العامة", "Public Relations"),
+            "/marketing" => UiState.T("التسويق والحملات", "Marketing"),
+            "/youth-care" => UiState.T("رعاية الشباب", "Youth Care"),
+            "/security" => UiState.T("الأمن والسلامة", "Security & Safety"),
+            "/library" => UiState.T("المكتبة المركزية", "Central Library"),
+            "/laboratories" => UiState.T("المعامل والتجهيزات", "Laboratories"),
+            "/it-department" => UiState.T("تكنولوجيا المعلومات", "IT Department"),
+            "/cafeteria" => UiState.T("إدارة الكافتيريا", "Cafeteria"),
+            "/reports" => UiState.T("التقارير والتحليلات", "Reports & Analytics"),
+            "/student-portal" => UiState.T("بوابة الطالب", "Student Portal"),
+            "/admin/users" => UiState.T("إدارة المستخدمين والصلاحيات", "Users & Roles"),
+            "/admin/audit-logs" => UiState.T("سجل التدقيق", "Audit Logs"),
+            "/admin/settings" => UiState.T("إعدادات النظام وشعار المعهد", "System Settings"),
+            _ when path.StartsWith("/students/", StringComparison.OrdinalIgnoreCase) => UiState.T("ملف الطالب الكامل", "Student Profile"),
+            _ => UiState.T("المعهد العالي التكنولوجي ببني سويف", "HTI Beni Suef")
+        };
+    }
+
+    private void HandleStateChange()
+    {
+        UpdatePageTitle();
+        StateHasChanged();
+    }
+
+    private void HandleLiveNotification(string title, string message, string type, string? targetRole)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            ToastSvc.ShowInfo(message, title);
+            await RefreshNotificationsAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task RefreshNotificationsAsync()
+    {
+        _notifications = await AdminService.GetNotificationsAsync(take: 12);
+        _unreadCount = _notifications.Count(n => !n.IsRead);
+    }
+
+    private async Task ToggleNotifications()
+    {
+        _showNotifications = !_showNotifications;
+        if (_showNotifications) await RefreshNotificationsAsync();
+    }
+
+    private async Task MarkReadAsync(NotificationDto n)
+    {
+        if (!n.IsRead)
+        {
+            await AdminService.MarkNotificationReadAsync(n.NotificationId);
+            await RefreshNotificationsAsync();
+        }
+    }
+
+    private void OnQuickSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(_quickSearch))
+        {
+            Nav.NavigateTo($"/student-affairs?q={Uri.EscapeDataString(_quickSearch.Trim())}");
+        }
+    }
+
+    private async Task ToggleLanguageAsync()
+    {
+        UiState.ToggleLanguage();
+        await JS.InvokeVoidAsync("htiUi.applyThemeAndDir", UiState.LangCode, UiState.Direction, UiState.IsDarkMode, true);
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        UiState.ToggleTheme();
+        await JS.InvokeVoidAsync("htiUi.applyThemeAndDir", UiState.LangCode, UiState.Direction, UiState.IsDarkMode, true);
+    }
+
+    private record UiPreferencesDto(string Lang, bool IsDark);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                var prefs = await JS.InvokeAsync<UiPreferencesDto>("htiUi.getPreferences");
+                var wantArabic = !string.Equals(prefs.Lang, "en", StringComparison.OrdinalIgnoreCase);
+                var changed = UiState.IsArabic != wantArabic || UiState.IsDarkMode != prefs.IsDark;
+                if (changed)
+                {
+                    if (UiState.IsArabic != wantArabic) UiState.SetLanguage(wantArabic);
+                    if (UiState.IsDarkMode != prefs.IsDark) UiState.ToggleTheme();
+                    await JS.InvokeVoidAsync("htiUi.applyThemeAndDir", UiState.LangCode, UiState.Direction, UiState.IsDarkMode, false);
+                    StateHasChanged();
+                }
+            }
+            catch { }
+        }
+    }
+
+    private static string GetInitials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "U";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2 ? $"{parts[0][0]}{parts[1][0]}" : parts[0][0].ToString().ToUpperInvariant();
+    }
+
+    private static string GetPrimaryRole(ClaimsPrincipal user)
+        => user.FindFirst(ClaimTypes.Role)?.Value ?? "User";
+
+    public void Dispose()
+    {
+        UiState.OnChange -= HandleStateChange;
+        NotificationBroadcaster.OnNotification -= HandleLiveNotification;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

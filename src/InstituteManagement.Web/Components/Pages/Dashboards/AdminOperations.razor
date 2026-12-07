@@ -1,0 +1,216 @@
+@page "/admin-operations"
+@attribute [Authorize(Policy = AppPolicies.LeadershipAccess)]
+@inject ICampusOperationsService CampusService
+@inject ToastService ToastSvc
+
+<PageTitle>الشئون الإدارية والخدمات | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="الشئون الإدارية، الموظفين، الخدمات، والخريجين"
+            Description="إدارة موظفي الإدارات، طاقم النظافة والخدمات، مكتب شئون الخريجين، والهيكل الإداري"
+            Icon="bi-building-gear"
+            Breadcrumbs="@(new() { new("الشئون الإدارية والخدمات") })" />
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><StatCard Title="الإدارات المعتمدة" Value="@_admins.Count.ToString()" Icon="bi-building" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="موظفو الإدارات" Value="@_employees.Count.ToString()" Icon="bi-person-vcard" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="أفراد الخدمات والنظافة" Value="@_cleaning.Count.ToString()" Icon="bi-stars" IconBgClass="bg-success-subtle text-success" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="مكاتب شئون الخريجين" Value="@_alumni.Count.ToString()" Icon="bi-mortarboard" IconBgClass="bg-warning-subtle text-warning" /></div>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><button class="nav-link @(_tab == "employees" ? "active" : "")" @onclick='() => _tab = "employees"'>موظفو الإدارات (@_employees.Count)</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "cleaning" ? "active" : "")" @onclick='() => _tab = "cleaning"'>أفراد النظافة والخدمات (@_cleaning.Count)</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "alumni" ? "active" : "")" @onclick='() => _tab = "alumni"'>شئون الخريجين (@_alumni.Count)</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "admins" ? "active" : "")" @onclick='() => _tab = "admins"'>الإدارات العليا</button></li>
+</ul>
+
+@if (_tab == "employees")
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">@(_newEmployee.EmployeeId == 0 ? "إضافة موظف إداري" : "تعديل بيانات موظف")</h6>
+                <FormField Label="الإدارة">
+                    <select class="form-select form-select-sm" @bind="_newEmployee.AdministrationId">
+                        @foreach (var a in _admins) { <option value="@a.AdministrationId">@a.AdministrationName</option> }
+                    </select>
+                </FormField>
+                <FormField Label="الاسم الكامل" Required="true"><input class="form-control form-control-sm" @bind="_newEmployee.FullName" /></FormField>
+                <FormField Label="المسمى الوظيفي" Required="true"><input class="form-control form-control-sm" @bind="_newEmployee.JobTitle" /></FormField>
+                <FormField Label="الهاتف"><input class="form-control form-control-sm" @bind="_newEmployee.Phone" /></FormField>
+                <FormField Label="البريد الإلكتروني"><input class="form-control form-control-sm" @bind="_newEmployee.Email" /></FormField>
+                <FormField Label="الحالة">
+                    <select class="form-select form-select-sm" @bind="_newEmployee.Status">
+                        <option value="Active">نشط (Active)</option><option value="OnLeave">إجازة</option><option value="Inactive">غير نشط</option>
+                    </select>
+                </FormField>
+                <div class="d-flex gap-2 mt-2">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveEmployeeAsync">حفظ</button>
+                    @if (_newEmployee.EmployeeId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetEmpForm">إلغاء</button> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <FilterPanel><div class="col-md-6"><SearchBar @bind-Value="_empSearch" Placeholder="بحث باسم الموظف أو الإدارة..." /></div></FilterPanel>
+            <DataTable TItem="DepartmentEmployeeDto" Items="FilteredEmployees" IsLoading="_loading" EmptyTitle="لا يوجد موظفون مسجلون">
+                <HeaderTemplate><th>الاسم</th><th>المسمى</th><th>الإدارة</th><th>الهاتف</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="e">
+                    <td class="fw-semibold">@e.FullName</td><td>@e.JobTitle</td><td>@e.AdministrationName</td><td>@(e.Phone ?? "-")</td>
+                    <td><span class="badge bg-info-subtle text-info">@e.Status</span></td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditEmployee(e)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف موظف", $"هل تريد حذف الموظف {e.FullName}؟", () => CampusService.DeleteDepartmentEmployeeAsync(e.EmployeeId))'><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+}
+else if (_tab == "cleaning")
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">@(_newCleaning.CleaningId == 0 ? "إضافة فرد نظافة وخدمات" : "تعديل بيانات")</h6>
+                <FormField Label="الاسم الكامل" Required="true"><input class="form-control form-control-sm" @bind="_newCleaning.Name" /></FormField>
+                <FormField Label="الهاتف"><input class="form-control form-control-sm" @bind="_newCleaning.Phone" /></FormField>
+                <FormField Label="البريد الإلكتروني"><input class="form-control form-control-sm" @bind="_newCleaning.Email" /></FormField>
+                <FormField Label="الراتب"><input type="number" class="form-control form-control-sm" @bind="_newCleaning.Salary" /></FormField>
+                <FormField Label="الحالة">
+                    <select class="form-select form-select-sm" @bind="_newCleaning.EmploymentStatus">
+                        <option value="Active">نشط (Active)</option><option value="Inactive">غير نشط</option>
+                    </select>
+                </FormField>
+                <div class="d-flex gap-2 mt-2">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveCleaningAsync">حفظ</button>
+                    @if (_newCleaning.CleaningId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetCleanForm">إلغاء</button> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <FilterPanel><div class="col-md-6"><SearchBar @bind-Value="_cleanSearch" Placeholder="بحث بالاسم..." /></div></FilterPanel>
+            <DataTable TItem="CleaningStaffDto" Items="FilteredCleaning" IsLoading="_loading" EmptyTitle="لا يوجد أفراد نظافة مسجلين">
+                <HeaderTemplate><th>الاسم</th><th>الهاتف</th><th>الراتب</th><th>تاريخ التعيين</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="c">
+                    <td class="fw-semibold">@c.Name</td><td>@(c.Phone ?? "-")</td><td>@c.Salary.ToString("N0")</td>
+                    <td>@(c.HireDate?.ToString("yyyy-MM-dd") ?? "-")</td><td>@c.EmploymentStatus</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditCleaning(c)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف سجل", $"هل تريد حذف {c.Name}؟", () => CampusService.DeleteCleaningStaffAsync(c.CleaningId))'><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+}
+else if (_tab == "alumni")
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">@(_newAlumni.AlumniId == 0 ? "إضافة مكتب/قسم خريجين" : "تعديل البيانات")</h6>
+                <FormField Label="الإدارة التابع لها">
+                    <select class="form-select form-select-sm" @bind="_newAlumni.AdministrationId">
+                        @foreach (var a in _admins) { <option value="@a.AdministrationId">@a.AdministrationName</option> }
+                    </select>
+                </FormField>
+                <FormField Label="اسم الوحدة / المكتب" Required="true"><input class="form-control form-control-sm" @bind="_newAlumni.DepartmentName" /></FormField>
+                <FormField Label="الهاتف"><input class="form-control form-control-sm" @bind="_newAlumni.Phone" /></FormField>
+                <FormField Label="البريد الإلكتروني"><input class="form-control form-control-sm" @bind="_newAlumni.Email" /></FormField>
+                <div class="d-flex gap-2 mt-2">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveAlumniAsync">حفظ</button>
+                    @if (_newAlumni.AlumniId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetAlumniForm">إلغاء</button> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <DataTable TItem="AlumniAffairsDto" Items="_alumni" IsLoading="_loading" EmptyTitle="لا توجد وحدات مسجلة لشئون الخريجين">
+                <HeaderTemplate><th>اسم الوحدة</th><th>الإدارة</th><th>الهاتف</th><th>البريد الإلكتروني</th><th>إجراءات</th></HeaderTemplate>
+                <RowTemplate Context="al">
+                    <td class="fw-semibold">@al.DepartmentName</td><td>@al.AdministrationName</td><td>@(al.Phone ?? "-")</td><td>@(al.Email ?? "-")</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditAlumni(al)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف وحدة", $"هل تريد حذف {al.DepartmentName}؟", () => CampusService.DeleteAlumniAffairsAsync(al.AlumniId))'><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+}
+else
+{
+    <DataTable TItem="AdministrationUnitDto" Items="_admins" IsLoading="_loading" EmptyTitle="لا توجد إدارات مسجلة">
+        <HeaderTemplate><th>الإدارة</th><th>الكود</th><th>المسؤول</th><th>المقر</th><th>الهاتف</th><th>الموظفون</th></HeaderTemplate>
+        <RowTemplate Context="adm">
+            <td class="fw-semibold">@adm.AdministrationName</td><td>@adm.AdministrationCode</td><td>@(adm.HeadName ?? "-")</td>
+            <td>@(adm.Location ?? "-")</td><td>@(adm.Phone ?? "-")</td><td>@adm.EmployeeCount</td>
+        </RowTemplate>
+    </DataTable>
+}
+
+<ConfirmDialog IsOpen="_confirmAction is not null" Title="@_confirmTitle" Message="@_confirmMessage" ConfirmText="حذف"
+               OnConfirm="ExecuteConfirmAsync" OnCancel="() => _confirmAction = null" />
+
+@code {
+    private bool _loading = true;
+    private string _tab = "employees";
+    private string? _empSearch;
+    private string? _cleanSearch;
+    private string _confirmTitle = "";
+    private string _confirmMessage = "";
+    private Func<Task>? _confirmAction;
+
+    private List<AdministrationUnitDto> _admins = new();
+    private List<DepartmentEmployeeDto> _employees = new();
+    private List<CleaningStaffDto> _cleaning = new();
+    private List<AlumniAffairsDto> _alumni = new();
+
+    private DepartmentEmployeeDto _newEmployee = new() { Status = "Active" };
+    private CleaningStaffDto _newCleaning = new() { EmploymentStatus = "Active" };
+    private AlumniAffairsDto _newAlumni = new() { DepartmentName = "وحدة متابعة الخريجين" };
+
+    private IEnumerable<DepartmentEmployeeDto> FilteredEmployees => string.IsNullOrWhiteSpace(_empSearch) ? _employees : _employees.Where(e => e.FullName.Contains(_empSearch, StringComparison.OrdinalIgnoreCase) || e.AdministrationName.Contains(_empSearch, StringComparison.OrdinalIgnoreCase) || e.JobTitle.Contains(_empSearch, StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<CleaningStaffDto> FilteredCleaning => string.IsNullOrWhiteSpace(_cleanSearch) ? _cleaning : _cleaning.Where(c => c.Name.Contains(_cleanSearch, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _admins = await CampusService.GetAdministrationsAsync();
+        _employees = await CampusService.GetDepartmentEmployeesAsync();
+        _cleaning = await CampusService.GetCleaningStaffAsync();
+        _alumni = await CampusService.GetAlumniAffairsAsync();
+        if (_newEmployee.AdministrationId == 0 && _admins.Count > 0) _newEmployee.AdministrationId = _admins[0].AdministrationId;
+        if (_newAlumni.AdministrationId == 0 && _admins.Count > 0) _newAlumni.AdministrationId = _admins[0].AdministrationId;
+        _loading = false;
+    }
+
+    private void AskConfirm(string title, string message, Func<Task> action) { _confirmTitle = title; _confirmMessage = message; _confirmAction = action; }
+    private async Task ExecuteConfirmAsync()
+    {
+        if (_confirmAction is null) return;
+        await _confirmAction();
+        _confirmAction = null;
+        ToastSvc.ShowSuccess("تم الحذف بنجاح.");
+        await LoadAsync();
+    }
+
+    private void EditEmployee(DepartmentEmployeeDto e) => _newEmployee = new() { EmployeeId = e.EmployeeId, AdministrationId = e.AdministrationId, FullName = e.FullName, JobTitle = e.JobTitle, Phone = e.Phone, Email = e.Email, Status = e.Status };
+    private void ResetEmpForm() => _newEmployee = new() { AdministrationId = _admins.FirstOrDefault()?.AdministrationId ?? 0, Status = "Active" };
+    private async Task SaveEmployeeAsync() { if (string.IsNullOrWhiteSpace(_newEmployee.FullName) || _newEmployee.AdministrationId == 0) return; await CampusService.SaveDepartmentEmployeeAsync(_newEmployee); ResetEmpForm(); ToastSvc.ShowSuccess("تم حفظ بيانات الموظف."); await LoadAsync(); }
+
+    private void EditCleaning(CleaningStaffDto c) => _newCleaning = new() { CleaningId = c.CleaningId, Name = c.Name, Phone = c.Phone, Email = c.Email, Salary = c.Salary, HireDate = c.HireDate, EmploymentStatus = c.EmploymentStatus };
+    private void ResetCleanForm() => _newCleaning = new() { EmploymentStatus = "Active" };
+    private async Task SaveCleaningAsync() { if (string.IsNullOrWhiteSpace(_newCleaning.Name)) return; await CampusService.SaveCleaningStaffAsync(_newCleaning); ResetCleanForm(); ToastSvc.ShowSuccess("تم حفظ سجل الخدمات."); await LoadAsync(); }
+
+    private void EditAlumni(AlumniAffairsDto al) => _newAlumni = new() { AlumniId = al.AlumniId, AdministrationId = al.AdministrationId, DepartmentName = al.DepartmentName, Phone = al.Phone, Email = al.Email };
+    private void ResetAlumniForm() => _newAlumni = new() { AdministrationId = _admins.FirstOrDefault()?.AdministrationId ?? 0, DepartmentName = "وحدة متابعة الخريجين" };
+    private async Task SaveAlumniAsync() { if (string.IsNullOrWhiteSpace(_newAlumni.DepartmentName) || _newAlumni.AdministrationId == 0) return; await CampusService.SaveAlumniAffairsAsync(_newAlumni); ResetAlumniForm(); ToastSvc.ShowSuccess("تم حفظ وحدة الخريجين."); await LoadAsync(); }
+}

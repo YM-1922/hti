@@ -1,0 +1,114 @@
+@using InstituteManagement.Application.DTOs
+
+<div class="hti-card p-3 h-100">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">@Title</h6>
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+            <span class="badge bg-primary-subtle text-primary">@Subtitle</span>
+        }
+    </div>
+
+    @if (Items is null || Items.Count == 0)
+    {
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-bar-chart fs-2 d-block mb-2 opacity-50"></i>
+            <span>لا توجد بيانات لعرضها حالياً</span>
+        </div>
+    }
+    else if (ChartType == "donut")
+    {
+        var total = Items.Sum(x => x.Value);
+        <div class="row align-items-center g-3">
+            <div class="col-sm-6 text-center">
+                <svg viewBox="0 0 180 180" style="max-width: 170px; width: 100%;">
+                    @{
+                        double radius = 64;
+                        double circumference = 2 * Math.PI * radius;
+                        double offset = 0;
+                        int idx = 0;
+                    }
+                    @if (total <= 0)
+                    {
+                        <circle cx="90" cy="90" r="@radius" fill="none" stroke="var(--hti-border)" stroke-width="22" />
+                    }
+                    else
+                    {
+                        @foreach (var item in Items)
+                        {
+                            var pct = (double)(item.Value / total);
+                            var dash = pct * circumference;
+                            var color = Palette[idx % Palette.Length];
+                            var dashArray = $"{dash:0.##} {circumference:0.##}";
+                            var dashOffset = $"-{offset:0.##}";
+                            <circle cx="90" cy="90" r="@radius" fill="none"
+                                    stroke="@color" stroke-width="22"
+                                    stroke-dasharray="@dashArray"
+                                    stroke-dashoffset="@dashOffset"
+                                    transform="rotate(-90 90 90)">
+                                <title>@item.Label: @item.Value.ToString("N0") (@((pct * 100).ToString("N1"))%)</title>
+                            </circle>
+                            offset += dash;
+                            idx++;
+                        }
+                    }
+                    <text x="90" y="88" text-anchor="middle" fill="var(--hti-text)" font-size="18" font-weight="700">@total.ToString("N0")</text>
+                    <text x="90" y="106" text-anchor="middle" fill="var(--hti-text-muted)" font-size="10">الإجمالي</text>
+                </svg>
+            </div>
+            <div class="col-sm-6">
+                @for (int i = 0; i < Items.Count; i++)
+                {
+                    var item = Items[i];
+                    var color = Palette[i % Palette.Length];
+                    <div class="d-flex align-items-center justify-content-between mb-2 small">
+                        <div class="d-flex align-items-center gap-2">
+                            <span style="width:10px;height:10px;border-radius:3px;background:@color;display:inline-block;"></span>
+                            <span>@item.Label</span>
+                        </div>
+                        <span class="fw-bold">@item.Value.ToString("N0")</span>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        var max = Items.Max(x => x.Value);
+        if (max <= 0) max = 1;
+        <div class="d-flex flex-column gap-2">
+            @for (int i = 0; i < Items.Count; i++)
+            {
+                var item = Items[i];
+                var pct = Math.Clamp((double)(item.Value / max) * 100.0, 2, 100);
+                var color = Palette[i % Palette.Length];
+                <div>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="fw-semibold text-truncate" style="max-width:70%;">@item.Label</span>
+                        <span class="fw-bold">@(IsCurrency ? $"{item.Value:N0} ج.م" : item.Value.ToString("N0"))</span>
+                    </div>
+                    <div class="progress" style="height: 10px; background: var(--hti-surface-alt);">
+                        <div class="progress-bar" role="progressbar"
+                             style="width: @pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%; background-color: @color;"
+                             title="@item.Label: @item.Value"></div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string ChartType { get; set; } = "bar";
+    [Parameter] public bool IsCurrency { get; set; }
+    [Parameter] public List<ChartItem> Items { get; set; } = new();
+
+    private static readonly string[] Palette =
+    {
+        "#12345A", "#2563EB", "#06B6D4", "#16A34A", "#F59E0B", "#DC2626", "#6366F1", "#0EA5E9"
+    };
+
+    public record ChartItem(string Label, decimal Value);
+}

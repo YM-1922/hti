@@ -1,0 +1,44 @@
+@inject IAdminGovernanceService AdminService
+
+<div class="d-flex align-items-center gap-2 @CssClass">
+    <div class="hti-logo-box" style="width:@(Size)px;height:@(Size)px;@(LightBackground ? "background:#fff;border-color:var(--hti-border);" : "background:#fff;border-color:rgba(255,255,255,0.35);")">
+        <img src="@(_logoPath ?? "/images/hti-logo.jpg")"
+             alt="شعار المعهد العالي التكنولوجي ببني سويف"
+             style="width:100%;height:100%;object-fit:contain;" />
+    </div>
+    @if (ShowTitle)
+    {
+        <div class="hti-brand-text overflow-hidden">
+            <div class="fw-bold text-truncate @(LightBackground ? "" : "text-white")" style="font-size:@TitleFontSize;">
+                المعهد العالي التكنولوجي ببني سويف
+            </div>
+            @if (ShowEnglishTitle)
+            {
+                <div class="text-truncate @(LightBackground ? "text-muted" : "text-info")" style="font-size:0.72rem;">
+                    Higher Technological Institute – Beni Suef
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Subtitle))
+            {
+                <div class="text-truncate opacity-75" style="font-size:0.72rem;">@Subtitle</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int Size { get; set; } = 46;
+    [Parameter] public bool ShowTitle { get; set; } = true;
+    [Parameter] public bool ShowEnglishTitle { get; set; } = true;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public bool LightBackground { get; set; }
+    [Parameter] public string TitleFontSize { get; set; } = "0.86rem";
+    [Parameter] public string? CssClass { get; set; }
+
+    private string? _logoPath;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _logoPath = await AdminService.GetInstituteLogoPathAsync();
+    }
+}

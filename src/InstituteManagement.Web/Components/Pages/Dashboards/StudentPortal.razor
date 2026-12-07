@@ -1,0 +1,129 @@
+@page "/student-portal"
+@attribute [Authorize(Policy = AppPolicies.StudentPortalAccess)]
+@inject IStudentService StudentService
+@inject AuthenticationStateProvider AuthProvider
+
+<PageTitle>بوابة الطالب | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="بوابة الطالب الشخصية"
+            Description="عرض البيانات الأكاديمية، النتائج المعتمدة، والمصروفات الخاصة بك"
+            Icon="bi-person-badge-fill"
+            Breadcrumbs="@(new() { new("بوابة الطالب") })" />
+
+@if (_loading)
+{
+    <LoadingSpinner />
+}
+else if (_student is null)
+{
+    <EmptyState Title="لم يتم ربط حسابك بسجل طالب حتى الآن" Description="يُرجى مراجعة إدارة شؤون الطلاب لربط حسابك الجامعي." />
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><StatCard Title="الاسم / الكود" Value="@_student.StudentCode" Description="@($"{_student.Name} • {_student.DeptName}")" Icon="bi-person-badge" /></div>
+        <div class="col-md-3"><StatCard Title="إجمالي المدفوع" Value="@($"{_student.TotalPaid:N2} ج.م")" Icon="bi-cash-coin" IconBgClass="bg-success-subtle text-success" ValueClass="text-success" /></div>
+        <div class="col-md-3"><StatCard Title="المستحق المتبقي" Value="@($"{_student.TotalPendingFees:N2} ج.م")" Icon="bi-hourglass-split" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
+        <div class="col-md-3"><StatCard Title="نسبة الحضور" Value="@($"{_computedAttendanceRate}%")" Description="@($"من أصل {_student.Attendances.Count} محاضرة")" Icon="bi-calendar-check" IconBgClass="bg-info-subtle text-info" /></div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><button class="nav-link @(_tab == "schedule" ? "active" : "")" @onclick='() => _tab = "schedule"'>الجدول والمقررات (@_student.Enrollments.Count)</button></li>
+        <li class="nav-item"><button class="nav-link @(_tab == "results" ? "active" : "")" @onclick='() => _tab = "results"'>النتائج المعتمدة</button></li>
+        <li class="nav-item"><button class="nav-link @(_tab == "attendance" ? "active" : "")" @onclick='() => _tab = "attendance"'>الحضور والغياب (@_student.Attendances.Count)</button></li>
+        <li class="nav-item"><button class="nav-link @(_tab == "finance" ? "active" : "")" @onclick='() => _tab = "finance"'>الرسوم والمدفوعات</button></li>
+        <li class="nav-item"><button class="nav-link @(_tab == "library" ? "active" : "")" @onclick='() => _tab = "library"'>استعارات المكتبة (@_student.Borrowings.Count)</button></li>
+    </ul>
+
+    @if (_tab == "schedule")
+    {
+        <div class="d-flex flex-column gap-3">
+            <DataTable TItem="TimetableDto" Items="_student.Timetables" EmptyTitle="لا يوجد جدول دراسي مسجل حالياً">
+                <Toolbar><h6 class="fw-bold mb-0">الجدول الدراسي الأسبوعي</h6></Toolbar>
+                <HeaderTemplate><th>اليوم</th><th>المقرر / الشعبة</th><th>المحاضر</th><th>القاعة</th><th>من - إلى</th></HeaderTemplate>
+                <RowTemplate Context="t">
+                    <td class="fw-semibold">@t.DayOfWeek</td><td>@t.CourseName</td><td>@t.InstructorName</td><td>@(t.RoomNumber ?? "-")</td>
+                    <td>@t.StartTime.ToString("HH:mm") - @t.EndTime.ToString("HH:mm")</td>
+                </RowTemplate>
+            </DataTable>
+            <DataTable TItem="StudentEnrollmentHistoryDto" Items="_student.Enrollments" EmptyTitle="لا توجد مقررات مسجلة">
+                <Toolbar><h6 class="fw-bold mb-0">المقررات المسجلة</h6></Toolbar>
+                <HeaderTemplate><th>الكود</th><th>المقرر</th><th>الفصل</th><th>المحاضر</th><th>الحالة</th></HeaderTemplate>
+                <RowTemplate Context="e">
+                    <td>@e.CourseCode</td><td class="fw-semibold">@e.CourseName</td><td>@e.TermLabel</td><td>@e.InstructorName</td><td><span class="badge bg-info-subtle text-info">@e.EnrollmentStatus</span></td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    }
+    else if (_tab == "results")
+    {
+        <DataTable TItem="StudentExamResultItemDto" Items="_student.ExamResults.Where(x => x.IsPublished)" EmptyTitle="لا توجد نتائج معتمدة منشورة حتى الآن">
+            <Toolbar><h6 class="fw-bold mb-0">النتائج المعتمدة رسمياً</h6></Toolbar>
+            <HeaderTemplate><th>المقرر</th><th>الامتحان</th><th>عملي</th><th>نظري</th><th>الدرجة</th><th>التقدير</th><th>الحالة</th></HeaderTemplate>
+            <RowTemplate Context="r">
+                <td class="fw-semibold">@r.CourseName</td><td>@r.ExamType</td><td>@r.PracticalMark</td><td>@r.TheoreticalMark</td>
+                <td class="fw-bold">@r.Mark / @r.MaxMark</td><td>@r.Grade</td><td><span class="badge @(r.ResultStatus == "Pass" ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">@r.ResultStatus</span></td>
+            </RowTemplate>
+        </DataTable>
+    }
+    else if (_tab == "attendance")
+    {
+        <DataTable TItem="AttendanceRecordDto" Items="_student.Attendances" EmptyTitle="لا توجد سجلات حضور مسجلة">
+            <HeaderTemplate><th>التاريخ</th><th>المقرر</th><th>الحالة</th><th>ملاحظات</th></HeaderTemplate>
+            <RowTemplate Context="a">
+                <td>@a.AttendanceDate.ToString("yyyy-MM-dd")</td><td>@a.CourseName</td>
+                <td><span class="badge @(a.AttendanceStatus == "Present" ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning")">@a.AttendanceStatus</span></td>
+                <td>@(a.Notes ?? "-")</td>
+            </RowTemplate>
+        </DataTable>
+    }
+    else if (_tab == "finance")
+    {
+        <div class="d-flex flex-column gap-3">
+            <DataTable TItem="StudentFeeItemDto" Items="_student.Fees" EmptyTitle="لا توجد رسوم مقيدة">
+                <Toolbar><h6 class="fw-bold mb-0">الرسوم والأقساط المستحقة</h6></Toolbar>
+                <HeaderTemplate><th>البيان</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الاستحقاق</th><th>الحالة</th></HeaderTemplate>
+                <RowTemplate Context="f">
+                    <td class="fw-semibold">@f.FeeTitle</td><td>@f.TotalAmount.ToString("N2")</td><td class="text-success">@f.PaidAmount.ToString("N2")</td>
+                    <td class="text-danger fw-bold">@f.RemainingAmount.ToString("N2")</td><td>@(f.DueDate?.ToString("yyyy-MM-dd") ?? "-")</td><td>@f.FeeStatus</td>
+                </RowTemplate>
+            </DataTable>
+            <DataTable TItem="StudentPaymentSummaryItemDto" Items="_student.Payments" EmptyTitle="لا توجد مدفوعات مسجلة">
+                <Toolbar><h6 class="fw-bold mb-0">سجل المدفوعات</h6></Toolbar>
+                <HeaderTemplate><th>الإيصال</th><th>التاريخ</th><th>النوع</th><th>الطريقة</th><th>المبلغ</th><th>الحالة</th></HeaderTemplate>
+                <RowTemplate Context="p">
+                    <td class="fw-bold">@p.ReceiptNumber</td><td>@p.PaymentDate.ToString("yyyy-MM-dd")</td><td>@p.PaymentType</td>
+                    <td>@p.PaymentMethod</td><td class="fw-bold text-success">@p.Amount.ToString("N2") ج.م</td><td>@p.PaymentStatus</td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    }
+    else
+    {
+        <DataTable TItem="BorrowingDto" Items="_student.Borrowings" EmptyTitle="لا توجد استعارات مسجلة في المكتبة">
+            <HeaderTemplate><th>عنوان الكتاب</th><th>تاريخ الاستعارة</th><th>الاستحقاق</th><th>الإرجاع</th><th>الحالة</th></HeaderTemplate>
+            <RowTemplate Context="b">
+                <td class="fw-semibold">@b.BookTitle</td><td>@b.BorrowDate.ToString("yyyy-MM-dd")</td><td>@b.DueDate.ToString("yyyy-MM-dd")</td>
+                <td>@(b.ReturnDate?.ToString("yyyy-MM-dd") ?? "-")</td><td><span class="badge @(b.BorrowStatus == "Returned" ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning")">@b.BorrowStatus</span></td>
+            </RowTemplate>
+        </DataTable>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private string _tab = "schedule";
+    private StudentDetailDto? _student;
+    private double _computedAttendanceRate => _student is null || _student.Attendances.Count == 0
+        ? _student?.AttendanceRate ?? 100
+        : Math.Round(_student.Attendances.Count(a => a.AttendanceStatus == "Present" || a.AttendanceStatus == "Excused") * 100.0 / _student.Attendances.Count, 1);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthProvider.GetAuthenticationStateAsync();
+        var userId = auth.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!string.IsNullOrWhiteSpace(userId))
+            _student = await StudentService.GetStudentByUserIdAsync(userId);
+        _loading = false;
+    }
+}

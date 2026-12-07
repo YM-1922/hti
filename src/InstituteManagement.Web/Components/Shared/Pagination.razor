@@ -1,0 +1,23 @@
+@if (TotalPages > 1 || TotalCount > 0)
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top small">
+        <div class="text-muted">
+            إجمالي السجلات: <strong>@TotalCount</strong> | صفحة <strong>@Page</strong> من <strong>@Math.Max(1, TotalPages)</strong>
+        </div>
+        <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary" disabled="@(Page <= 1)" @onclick="() => ChangePageAsync(1)">الأولى</button>
+            <button class="btn btn-outline-secondary" disabled="@(Page <= 1)" @onclick="() => ChangePageAsync(Page - 1)">السابق</button>
+            <button class="btn btn-outline-secondary" disabled="@(Page >= TotalPages)" @onclick="() => ChangePageAsync(Page + 1)">التالي</button>
+            <button class="btn btn-outline-secondary" disabled="@(Page >= TotalPages)" @onclick="() => ChangePageAsync(TotalPages)">الأخيرة</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int TotalPages { get; set; } = 1;
+    [Parameter] public int TotalCount { get; set; }
+    [Parameter] public EventCallback<int> OnPageChanged { get; set; }
+
+    private Task ChangePageAsync(int next) => OnPageChanged.InvokeAsync(next);
+}

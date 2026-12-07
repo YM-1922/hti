@@ -1,0 +1,122 @@
+@page "/admin/settings"
+@attribute [Authorize(Policy = AppPolicies.SuperAdminOnly)]
+@inject IAdminGovernanceService AdminService
+@inject IFileStorageService FileStorage
+@inject ToastService ToastSvc
+
+<PageTitle>إعدادات النظام وشعار المعهد</PageTitle>
+
+<PageHeader Title="إعدادات النظام والهوية البصرية"
+            Description="رفع شعار المعهد الرسمي وإدارة الإعدادات العامة وبث الإشعارات الفورية"
+            Icon="bi-sliders"
+            Breadcrumbs="@(new() { new("إعدادات النظام") })" />
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="hti-card p-4 h-100">
+            <h6 class="fw-bold mb-2">شعار المعهد الرسمي</h6>
+            <p class="text-muted small mb-3">
+                ارفع صورة الشعار الرسمي للمعهد العالي التكنولوجي ببني سويف ليظهر في القائمة الجانبية وصفحة الدخول وجميع التقارير.
+            </p>
+            <div class="p-3 rounded-3 border bg-light text-center mb-3">
+                @if (!string.IsNullOrWhiteSpace(_logoPath))
+                {
+                    <img src="@_logoPath" alt="Institute Official Logo" style="max-height:110px;object-fit:contain;" />
+                }
+                else
+                {
+                    <div class="py-3 text-muted small">
+                        <i class="bi bi-image fs-1 d-block mb-1 opacity-50"></i>
+                        لم يتم رفع شعار رسمي بعد — يُرجى اختيار ملف الصورة أدناه
+                    </div>
+                }
+            </div>
+            <InputFile OnChange="UploadLogoAsync" accept="image/*" class="form-control" />
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="hti-card p-4 h-100">
+            <h6 class="fw-bold mb-3">بيانات وإعدادات المعهد</h6>
+            <FormField Label="الاسم الرسمي بالعربية"><input class="form-control" @bind="_instituteNameAr" /></FormField>
+            <FormField Label="الاسم الرسمي بالإنجليزية"><input class="form-control" @bind="_instituteNameEn" /></FormField>
+            <FormField Label="العام الأكاديمي الحالي"><input class="form-control" @bind="_academicYear" /></FormField>
+            <button class="btn btn-primary mt-2" disabled="@_busy" @onclick="SaveSettingsAsync">
+                <i class="bi bi-save me-1"></i> حفظ الإعدادات
+            </button>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="hti-card p-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-broadcast text-success me-2"></i>بث إشعار فوري عبر SignalR</h6>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3"><FormField Label="العنوان"><input class="form-control form-control-sm" @bind="_notifTitle" /></FormField></div>
+                <div class="col-md-5"><FormField Label="نص الإشعار"><input class="form-control form-control-sm" @bind="_notifMessage" /></FormField></div>
+                <div class="col-md-2">
+                    <FormField Label="النوع">
+                        <select class="form-select form-select-sm" @bind="_notifType">
+                            <option value="Info">Info</option><option value="Warning">Warning</option><option value="Urgent">Urgent</option>
+                        </select>
+                    </FormField>
+                </div>
+                <div class="col-md-2 mb-2"><button class="btn btn-success btn-sm w-100" @onclick="SendNotificationAsync">بث الإشعار</button></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string? _logoPath;
+    private string _instituteNameAr = "المعهد العالي التكنولوجي ببني سويف";
+    private string _instituteNameEn = "Higher Technological Institute – Beni Suef";
+    private string _academicYear = "2026-2027";
+    private string _notifTitle = "";
+    private string _notifMessage = "";
+    private string _notifType = "Info";
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _logoPath = await AdminService.GetInstituteLogoPathAsync();
+        var settings = await AdminService.GetSettingsAsync();
+        if (settings.TryGetValue("InstituteName", out var n)) _instituteNameAr = n;
+        if (settings.TryGetValue("InstituteNameEn", out var ne)) _instituteNameEn = ne;
+        if (settings.TryGetValue("CurrentAcademicYear", out var y)) _academicYear = y;
+    }
+
+    private async Task UploadLogoAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            await using var stream = e.File.OpenReadStream(5 * 1024 * 1024);
+            var path = await FileStorage.SaveFileAsync(stream, e.File.Name, "logo");
+            await AdminService.UpdateInstituteLogoPathAsync(path);
+            _logoPath = path;
+            ToastSvc.ShowSuccess("تم رفع شعار المعهد الرسمي وحفظه بنجاح.");
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        _busy = true;
+        try
+        {
+            await AdminService.SaveSettingAsync("InstituteName", _instituteNameAr);
+            await AdminService.SaveSettingAsync("InstituteNameEn", _instituteNameEn);
+            await AdminService.SaveSettingAsync("CurrentAcademicYear", _academicYear);
+            ToastSvc.ShowSuccess("تم حفظ إعدادات النظام.");
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SendNotificationAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_notifTitle) || string.IsNullOrWhiteSpace(_notifMessage)) return;
+        await AdminService.CreateNotificationAsync(_notifTitle, _notifMessage, _notifType);
+        _notifTitle = "";
+        _notifMessage = "";
+        ToastSvc.ShowSuccess("تم بث الإشعار الفوري وحفظه.");
+    }
+}

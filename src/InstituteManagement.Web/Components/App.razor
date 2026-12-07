@@ -1,23 +1,55 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@inject AppUiState UiState
+@inject IAdminGovernanceService AdminService
+
+<!DOCTYPE html>
+<html lang="@UiState.LangCode" dir="@UiState.Direction" data-theme="@(UiState.IsDarkMode ? "dark" : "light")">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
-    <ResourcePreloader />
-    <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
-    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <title>المعهد العالي التكنولوجي ببني سويف | نظام الإدارة المتكامل</title>
+    <link rel="stylesheet" href="/fonts/local-fonts.css" />
+    <link rel="stylesheet" href="/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link id="hti-bootstrap-css" rel="stylesheet" href="@(UiState.IsArabic ? "/lib/bootstrap/dist/css/bootstrap.rtl.min.css" : "/lib/bootstrap/dist/css/bootstrap.min.css")" />
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/css/hti-theme.css" />
     <link rel="stylesheet" href="@Assets["InstituteManagement.Web.styles.css"]" />
     <ImportMap />
-    <link rel="icon" type="image/png" href="favicon.png" />
-    <HeadOutlet />
+    <link rel="icon" type="image/jpeg" href="@(_logoPath ?? "/images/hti-logo.jpg")" />
+    <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
-<body>
-    <Routes />
+<body class="@(UiState.IsDarkMode ? "hti-dark" : "hti-light")">
+    <Routes @rendermode="InteractiveServer" />
     <ReconnectModal />
+    <script src="/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/hti-ui.js"></script>
+    <script>
+        (function () {
+            try {
+                var prefs = window.htiUi.getPreferences();
+                window.htiUi.applyThemeAndDir(prefs.lang, prefs.lang === 'en' ? 'ltr' : 'rtl', prefs.isDark, false);
+            } catch (e) { }
+        })();
+    </script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
 </html>
+
+@code {
+    private string? _logoPath;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _logoPath = await AdminService.GetInstituteLogoPathAsync();
+        }
+        catch
+        {
+            _logoPath = "/images/hti-logo.jpg";
+        }
+    }
+}

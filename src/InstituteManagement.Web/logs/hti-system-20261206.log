@@ -1,0 +1,122 @@
+2026-12-06 22:21:25.308 +02:00 [WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.
+2026-12-06 22:21:25.965 +02:00 [INF] Now listening on: http://127.0.0.1:5199
+2026-12-06 22:21:25.976 +02:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-06 22:21:25.998 +02:00 [INF] Hosting environment: Production
+2026-12-06 22:21:26.020 +02:00 [INF] Content root path: D:\hti\src\InstituteManagement.Web
+2026-12-06 22:21:26.861 +02:00 [WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.
+2026-12-06 22:21:57.731 +02:00 [WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.
+2026-12-06 22:21:58.240 +02:00 [INF] Now listening on: http://127.0.0.1:5199
+2026-12-06 22:21:58.244 +02:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-06 22:21:58.246 +02:00 [INF] Hosting environment: Production
+2026-12-06 22:21:58.247 +02:00 [INF] Content root path: D:\hti\src\InstituteManagement.Web
+2026-12-06 22:21:59.584 +02:00 [WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.
+2026-12-06 22:41:25.449 +02:00 [WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.
+2026-12-06 22:41:26.153 +02:00 [INF] Now listening on: http://localhost:5150
+2026-12-06 22:41:26.156 +02:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-06 22:41:26.156 +02:00 [INF] Hosting environment: Production
+2026-12-06 22:41:26.157 +02:00 [INF] Content root path: D:\hti\src\InstituteManagement.Web
+2026-12-06 22:42:10.315 +02:00 [WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.
+2026-12-06 23:12:30.791 +02:00 [WRN] The application is not running against the published output and Static Web Assets are not enabled. To configure static web assets in other environments, call 'StaticWebAssetsLoader.UseStaticWebAssets(IWebHostEnvironment, IConfiguration)' to enable them.
+2026-12-06 23:12:30.791 +02:00 [WRN] The application is not running against the published output and Static Web Assets are not enabled. To configure static web assets in other environments, call 'StaticWebAssetsLoader.UseStaticWebAssets(IWebHostEnvironment, IConfiguration)' to enable them.
+2026-12-06 23:12:30.791 +02:00 [WRN] The application is not running against the published output and Static Web Assets are not enabled. To configure static web assets in other environments, call 'StaticWebAssetsLoader.UseStaticWebAssets(IWebHostEnvironment, IConfiguration)' to enable them.
+2026-12-06 23:12:30.791 +02:00 [WRN] The application is not running against the published output and Static Web Assets are not enabled. To configure static web assets in other environments, call 'StaticWebAssetsLoader.UseStaticWebAssets(IWebHostEnvironment, IConfiguration)' to enable them.
+2026-12-06 23:12:32.553 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+System.IO.FileNotFoundException: Could not find file 'D:\hti\src\InstituteManagement.Web\wwwroot\InstituteManagement.Web.styles.css'.
+File name: 'D:\hti\src\InstituteManagement.Web\wwwroot\InstituteManagement.Web.styles.css'
+   at System.IO.FileInfo.get_Length()
+   at Microsoft.AspNetCore.Builder.StaticAssetDevelopmentRuntimeHandler.<>c__DisplayClass3_0.<<AttachRuntimePatching>b__0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.<Invoke>g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)
+2026-12-06 23:12:32.452 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+System.IO.FileNotFoundException: Could not find file 'D:\hti\src\InstituteManagement.Web\wwwroot\_framework\blazor.web.js'.
+File name: 'D:\hti\src\InstituteManagement.Web\wwwroot\_framework\blazor.web.js'
+   at System.IO.FileInfo.get_Length()
+   at Microsoft.AspNetCore.Builder.StaticAssetDevelopmentRuntimeHandler.<>c__DisplayClass3_0.<<AttachRuntimePatching>b__0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.<Invoke>g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)
+2026-12-06 23:12:32.406 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+System.IO.FileNotFoundException: Could not find file 'D:\hti\src\InstituteManagement.Web\wwwroot\Components\Layout\ReconnectModal.razor.js'.
+File name: 'D:\hti\src\InstituteManagement.Web\wwwroot\Components\Layout\ReconnectModal.razor.js'
+   at System.IO.FileInfo.get_Length()
+   at Microsoft.AspNetCore.Builder.StaticAssetDevelopmentRuntimeHandler.<>c__DisplayClass3_0.<<AttachRuntimePatching>b__0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.<Invoke>g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)
+2026-12-06 23:13:01.333 +02:00 [WRN] The application is not running against the published output and Static Web Assets are not enabled. To configure static web assets in other environments, call 'StaticWebAssetsLoader.UseStaticWebAssets(IWebHostEnvironment, IConfiguration)' to enable them.
+2026-12-06 23:13:01.333 +02:00 [WRN] The application is not running against the published output and Static Web Assets are not enabled. To configure static web assets in other environments, call 'StaticWebAssetsLoader.UseStaticWebAssets(IWebHostEnvironment, IConfiguration)' to enable them.
+2026-12-06 23:13:01.333 +02:00 [WRN] The application is not running against the published output and Static Web Assets are not enabled. To configure static web assets in other environments, call 'StaticWebAssetsLoader.UseStaticWebAssets(IWebHostEnvironment, IConfiguration)' to enable them.
+2026-12-06 23:13:01.363 +02:00 [WRN] The application is not running against the published output and Static Web Assets are not enabled. To configure static web assets in other environments, call 'StaticWebAssetsLoader.UseStaticWebAssets(IWebHostEnvironment, IConfiguration)' to enable them.
+2026-12-06 23:13:01.375 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+System.IO.FileNotFoundException: Could not find file 'D:\hti\src\InstituteManagement.Web\wwwroot\Components\Layout\ReconnectModal.razor.js'.
+File name: 'D:\hti\src\InstituteManagement.Web\wwwroot\Components\Layout\ReconnectModal.razor.js'
+   at System.IO.FileInfo.get_Length()
+   at Microsoft.AspNetCore.Builder.StaticAssetDevelopmentRuntimeHandler.<>c__DisplayClass3_0.<<AttachRuntimePatching>b__0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.<Invoke>g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)
+2026-12-06 23:13:01.404 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+System.IO.FileNotFoundException: Could not find file 'D:\hti\src\InstituteManagement.Web\wwwroot\_framework\blazor.web.js'.
+File name: 'D:\hti\src\InstituteManagement.Web\wwwroot\_framework\blazor.web.js'
+   at System.IO.FileInfo.get_Length()
+   at Microsoft.AspNetCore.Builder.StaticAssetDevelopmentRuntimeHandler.<>c__DisplayClass3_0.<<AttachRuntimePatching>b__0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.<Invoke>g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)
+2026-12-06 23:13:01.404 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+System.IO.FileNotFoundException: Could not find file 'D:\hti\src\InstituteManagement.Web\wwwroot\InstituteManagement.Web.styles.css'.
+File name: 'D:\hti\src\InstituteManagement.Web\wwwroot\InstituteManagement.Web.styles.css'
+   at System.IO.FileInfo.get_Length()
+   at Microsoft.AspNetCore.Builder.StaticAssetDevelopmentRuntimeHandler.<>c__DisplayClass3_0.<<AttachRuntimePatching>b__0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.<Invoke>g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)
+2026-12-06 23:15:34.252 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+System.IO.FileNotFoundException: Could not find file 'D:\hti\src\InstituteManagement.Web\wwwroot\InstituteManagement.Web.styles.css'.
+File name: 'D:\hti\src\InstituteManagement.Web\wwwroot\InstituteManagement.Web.styles.css'
+   at System.IO.FileInfo.get_Length()
+   at Microsoft.AspNetCore.Builder.StaticAssetDevelopmentRuntimeHandler.<>c__DisplayClass3_0.<<AttachRuntimePatching>b__0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.<Invoke>g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)
+2026-12-06 23:15:35.062 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+System.IO.FileNotFoundException: Could not find file 'D:\hti\src\InstituteManagement.Web\wwwroot\Components\Layout\ReconnectModal.razor.js'.
+File name: 'D:\hti\src\InstituteManagement.Web\wwwroot\Components\Layout\ReconnectModal.razor.js'
+   at System.IO.FileInfo.get_Length()
+   at Microsoft.AspNetCore.Builder.StaticAssetDevelopmentRuntimeHandler.<>c__DisplayClass3_0.<<AttachRuntimePatching>b__0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.<Invoke>g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)
+2026-12-06 23:15:35.698 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+System.IO.FileNotFoundException: Could not find file 'D:\hti\src\InstituteManagement.Web\wwwroot\_framework\blazor.web.js'.
+File name: 'D:\hti\src\InstituteManagement.Web\wwwroot\_framework\blazor.web.js'
+   at System.IO.FileInfo.get_Length()
+   at Microsoft.AspNetCore.Builder.StaticAssetDevelopmentRuntimeHandler.<>c__DisplayClass3_0.<<AttachRuntimePatching>b__0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.<Invoke>g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)
+2026-12-06 23:26:23.947 +02:00 [WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.
+2026-12-06 23:26:24.718 +02:00 [INF] Now listening on: http://localhost:5150
+2026-12-06 23:26:24.721 +02:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-06 23:26:24.721 +02:00 [INF] Hosting environment: Development
+2026-12-06 23:26:24.721 +02:00 [INF] Content root path: D:\hti\src\InstituteManagement.Web
+2026-12-06 23:27:01.991 +02:00 [WRN] The query uses the 'First'/'FirstOrDefault' operator without 'OrderBy' and filter operators. This may lead to unpredictable results.

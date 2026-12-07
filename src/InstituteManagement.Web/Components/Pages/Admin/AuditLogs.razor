@@ -1,0 +1,86 @@
+@page "/admin/audit-logs"
+@attribute [Authorize(Policy = AppPolicies.SuperAdminOnly)]
+@inject IAdminGovernanceService AdminService
+
+<PageTitle>سجل التدقيق | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="سجل التدقيق والعمليات (Audit Logs)"
+            Description="متابعة جميع العمليات الحساسة المسجلة في SQL Server"
+            Icon="bi-journal-text"
+            Breadcrumbs="@(new() { new("سجل التدقيق") })" />
+
+<FilterPanel>
+    <div class="col-md-4">
+        <SearchBar @bind-Value="_filter" Placeholder="تصفية حسب الكيان أو الإجراء (Student, Payment, Exam)..." OnSearch="LoadAsync" />
+    </div>
+    <div class="col-md-3">
+        <select class="form-select form-select-sm" @bind="_entityFilter" @bind:after="ResetPage">
+            <option value="">كل الكيانات</option>
+            <option value="Student">Student</option>
+            <option value="StudentPayment">StudentPayment</option>
+            <option value="StudentResult">StudentResult</option>
+            <option value="ExamResult">ExamResult</option>
+            <option value="ApplicationUser">ApplicationUser</option>
+            <option value="Auth">Auth</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <input type="date" class="form-control form-control-sm" @bind="_fromDate" @bind:after="ResetPage" title="من تاريخ" />
+    </div>
+    <div class="col-md-2">
+        <button class="btn btn-primary btn-sm w-100" @onclick="LoadAsync">تحديث السجل</button>
+    </div>
+</FilterPanel>
+
+<DataTable TItem="AuditLogDto" Items="_pagedLogs" IsLoading="_loading" EmptyTitle="لا توجد سجلات تدقيق مطابقة">
+    <HeaderTemplate>
+        <th>#</th>
+        <th>المستخدم</th>
+        <th>الإجراء</th>
+        <th>الكيان</th>
+        <th>المعرف</th>
+        <th>التفاصيل</th>
+        <th>التاريخ والوقت</th>
+    </HeaderTemplate>
+    <RowTemplate Context="log">
+        <td>@log.AuditId</td>
+        <td class="fw-semibold">@(log.UserName ?? "System")</td>
+        <td><span class="badge bg-primary-subtle text-primary">@log.Action</span></td>
+        <td>@log.EntityName</td>
+        <td>@log.EntityId</td>
+        <td>@log.Details</td>
+        <td class="small text-muted">@log.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+    </RowTemplate>
+    <Footer>
+        <Pagination Page="_page" TotalPages="_totalPages" TotalCount="_filteredLogs.Count" OnPageChanged="p => _page = p" />
+    </Footer>
+</DataTable>
+
+@code {
+    private List<AuditLogDto> _logs = new();
+    private string? _filter;
+    private string? _entityFilter;
+    private DateOnly? _fromDate;
+    private int _page = 1;
+    private const int PageSize = 25;
+    private bool _loading = true;
+
+    private List<AuditLogDto> _filteredLogs => _logs.Where(l =>
+        (string.IsNullOrWhiteSpace(_entityFilter) || string.Equals(l.EntityName, _entityFilter, StringComparison.OrdinalIgnoreCase)) &&
+        (!_fromDate.HasValue || DateOnly.FromDateTime(l.CreatedAt.ToLocalTime()) >= _fromDate.Value)).ToList();
+
+    private int _totalPages => Math.Max(1, (int)Math.Ceiling(_filteredLogs.Count / (double)PageSize));
+    private IEnumerable<AuditLogDto> _pagedLogs => _filteredLogs.Skip((_page - 1) * PageSize).Take(PageSize);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private void ResetPage() => _page = 1;
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _logs = await AdminService.GetAuditLogsAsync(500, _filter);
+        _page = 1;
+        _loading = false;
+    }
+}

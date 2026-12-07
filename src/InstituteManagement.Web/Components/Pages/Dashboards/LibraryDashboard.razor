@@ -1,0 +1,241 @@
+@page "/library"
+@attribute [Authorize(Policy = AppPolicies.LibraryAccess)]
+@inject ILibraryService LibraryService
+@inject IStudentService StudentService
+@inject FluentValidation.IValidator<BookDto> BookValidator
+@inject ToastService ToastSvc
+
+<PageTitle>المكتبة المركزية | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة المكتبة المركزية"
+            Description="فهرس الكتب، النسخ، الإعارة، الإرجاع، ومتابعة الكتب المتأخرة"
+            Icon="bi-book-half"
+            Breadcrumbs="@(new() { new("المكتبة المركزية") })">
+    <Actions>
+        <a href="/api/export/library/excel?search=@Uri.EscapeDataString(_search ?? "")" target="_blank" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i> Excel
+        </a>
+        <a href="/api/export/library/pdf?search=@Uri.EscapeDataString(_search ?? "")" target="_blank" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+        </a>
+        <button class="btn btn-outline-primary btn-sm" @onclick="OpenNewBookModal"><i class="bi bi-journal-plus me-1"></i> إضافة كتاب</button>
+        <button class="btn btn-primary btn-sm" @onclick="() => _showBorrowModal = true"><i class="bi bi-arrow-left-right me-1"></i> تسجيل إعارة</button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><StatCard Title="إجمالي العناوين" Value="@_books.Count.ToString()" Icon="bi-book" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="النسخ المتاحة" Value="@_books.Sum(b => b.AvailableCopies).ToString()" Icon="bi-check2-square" IconBgClass="bg-success-subtle text-success" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="الإعارات النشطة" Value="@_borrowings.Count(b => b.ReturnDate == null).ToString()" Icon="bi-journal-arrow-up" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="الكتب المتأخرة" Value="@_borrowings.Count(b => b.IsOverdue).ToString()" Icon="bi-exclamation-circle-fill" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <FilterPanel>
+            <div class="col-12"><SearchBar @bind-Value="_search" Placeholder="بحث بالعنوان أو المؤلف أو ISBN..." OnSearch="LoadAsync" /></div>
+        </FilterPanel>
+        <DataTable TItem="BookDto" Items="_pagedBooks" IsLoading="_loading" EmptyTitle="لا توجد كتب مسجلة">
+            <Toolbar><h6 class="fw-bold mb-0">فهرس الكتب</h6></Toolbar>
+            <HeaderTemplate><th>العنوان</th><th>المؤلف</th><th>ISBN</th><th>المتاح / الكلي</th><th>إجراءات</th></HeaderTemplate>
+            <RowTemplate Context="b">
+                <td class="fw-semibold">@b.Title</td><td>@b.Author</td><td>@b.Isbn</td>
+                <td><span class="badge bg-primary-subtle text-primary">@b.AvailableCopies / @b.TotalCopies</span></td>
+                <td>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-info" @onclick="() => OpenCopyModal(b)" title="إضافة نسخة"><i class="bi bi-plus-square"></i></button>
+                        <button class="btn btn-outline-primary" @onclick="() => EditBook(b)" title="تعديل"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-outline-danger" @onclick="() => _archiveTarget = b" title="أرشفة"><i class="bi bi-archive"></i></button>
+                    </div>
+                </td>
+            </RowTemplate>
+            <Footer><Pagination Page="_bookPage" TotalPages="_bookTotalPages" TotalCount="_books.Count" OnPageChanged="p => _bookPage = p" /></Footer>
+        </DataTable>
+    </div>
+
+    <div class="col-lg-6">
+        <DataTable TItem="BorrowingDto" Items="_borrowings" IsLoading="_loading" EmptyTitle="لا توجد إعارات مسجلة">
+            <Toolbar>
+                <h6 class="fw-bold mb-0">سجل الإعارات</h6>
+                <button class="btn btn-outline-danger btn-sm" @onclick="ToggleOverdueAsync">@(_overdueOnly ? "عرض الكل" : "المتأخرة فقط")</button>
+            </Toolbar>
+            <HeaderTemplate><th>الطالب</th><th>الكتاب</th><th>الاستحقاق</th><th>الحالة</th><th>إجراء</th></HeaderTemplate>
+            <RowTemplate Context="br">
+                <td>@br.StudentCode - @br.StudentName</td><td>@br.BookTitle</td>
+                <td class="@(br.IsOverdue ? "text-danger fw-bold" : "")">@br.DueDate.ToString("yyyy-MM-dd")</td>
+                <td>@br.BorrowStatus @(br.IsOverdue ? "(متأخر)" : "")</td>
+                <td>@if (br.ReturnDate is null) { <button class="btn btn-outline-success btn-sm" @onclick="() => ReturnAsync(br.BorrowId)">إرجاع</button> }</td>
+            </RowTemplate>
+        </DataTable>
+    </div>
+</div>
+
+<Modal IsOpen="_showBookModal" Title="@(_newBook.BookId == 0 ? "إضافة كتاب جديد للمكتبة" : "تعديل بيانات الكتاب")" SizeClass="modal-md" OnClose="() => _showBookModal = false">
+    <ChildContent>
+        <FormField Label="عنوان الكتاب" Required="true"><input class="form-control" @bind="_newBook.Title" /></FormField>
+        <FormField Label="المؤلف"><input class="form-control" @bind="_newBook.Author" /></FormField>
+        <FormField Label="الناشر"><input class="form-control" @bind="_newBook.Publisher" /></FormField>
+        <div class="row g-2">
+            <div class="col-6"><FormField Label="ISBN"><input class="form-control" @bind="_newBook.Isbn" /></FormField></div>
+            <div class="col-6"><FormField Label="التصنيف"><input class="form-control" @bind="_newBook.Category" /></FormField></div>
+        </div>
+        @if (_newBook.BookId == 0)
+        {
+            <FormField Label="عدد النسخ الابتدائية"><input type="number" class="form-control" @bind="_initialCopies" /></FormField>
+        }
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showBookModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveBookAsync">حفظ الكتاب</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showCopyModal" Title="@($"إضافة نسخة جديدة — {_copyBookTitle}")" SizeClass="modal-sm" OnClose="() => _showCopyModal = false">
+    <ChildContent>
+        <FormField Label="رقم الرف" Required="true"><input class="form-control" @bind="_copyShelf" placeholder="A-03" /></FormField>
+        <FormField Label="الباركود (اختياري)"><input class="form-control" @bind="_copyBarcode" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showCopyModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveCopyAsync">إضافة النسخة</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showBorrowModal" Title="تسجيل إعارة كتاب" SizeClass="modal-md" OnClose="() => _showBorrowModal = false">
+    <ChildContent>
+        <FormField Label="الطالب" Required="true">
+            <select class="form-select" @bind="_borrowStudentId">
+                <option value="0">اختر الطالب...</option>
+                @foreach (var s in _students) { <option value="@s.StudentId">@s.StudentCode - @s.Name</option> }
+            </select>
+        </FormField>
+        <FormField Label="النسخة المتاحة" Required="true">
+            <select class="form-select" @bind="_borrowCopyId">
+                <option value="0">اختر نسخة متاحة...</option>
+                @foreach (var c in _copies.Where(x => x.CopyStatus == "Available"))
+                {
+                    <option value="@c.CopyId">@c.BookTitle (@c.Barcode - @c.ShelfNumber)</option>
+                }
+            </select>
+        </FormField>
+        <FormField Label="تاريخ الاستحقاق"><input type="date" class="form-control" @bind="_borrowDueDate" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showBorrowModal = false">إلغاء</button>
+        <button class="btn btn-success btn-sm" @onclick="BorrowAsync">تأكيد الإعارة</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_archiveTarget is not null" Title="أرشفة كتاب"
+               Message="@($"هل تريد أرشفة كتاب ({_archiveTarget?.Title})؟")" ConfirmText="أرشفة"
+               OnConfirm="ConfirmArchiveBookAsync" OnCancel="() => _archiveTarget = null" />
+
+@code {
+    private bool _loading = true;
+    private bool _showBookModal;
+    private bool _showCopyModal;
+    private bool _showBorrowModal;
+    private int _bookPage = 1;
+    private int _bookTotalPages => Math.Max(1, (int)Math.Ceiling(_books.Count / 12.0));
+    private IEnumerable<BookDto> _pagedBooks => _books.Skip((_bookPage - 1) * 12).Take(12);
+
+    private List<BookDto> _books = new();
+    private List<BookCopyDto> _copies = new();
+    private List<BorrowingDto> _borrowings = new();
+    private List<StudentListDto> _students = new();
+    private BookDto _newBook = new();
+    private BookDto? _archiveTarget;
+    private int _copyBookId;
+    private string _copyBookTitle = "";
+    private string _copyShelf = "A-01";
+    private string? _copyBarcode;
+    private int _initialCopies = 2;
+    private int _borrowStudentId;
+    private int _borrowCopyId;
+    private DateOnly _borrowDueDate = DateOnly.FromDateTime(DateTime.Today.AddDays(14));
+    private string? _search;
+    private bool _overdueOnly;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _students = (await StudentService.GetStudentsAsync(new StudentFilterQuery { Page = 1, PageSize = 300 })).Items.ToList();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _books = await LibraryService.GetBooksAsync(_search);
+        _copies = await LibraryService.GetCopiesAsync();
+        _borrowings = await LibraryService.GetBorrowingsAsync(_overdueOnly);
+        _bookPage = 1;
+        _loading = false;
+    }
+
+    private void OpenNewBookModal() { _newBook = new(); _initialCopies = 2; _showBookModal = true; }
+    private void EditBook(BookDto b)
+    {
+        _newBook = new BookDto
+        {
+            BookId = b.BookId, LibraryId = b.LibraryId, Title = b.Title, Author = b.Author,
+            Publisher = b.Publisher, Isbn = b.Isbn, Category = b.Category, PublicationYear = b.PublicationYear
+        };
+        _showBookModal = true;
+    }
+
+    private async Task SaveBookAsync()
+    {
+        var val = await BookValidator.ValidateAsync(_newBook);
+        if (!val.IsValid) { ToastSvc.ShowError(val.Errors[0].ErrorMessage); return; }
+        await LibraryService.SaveBookAsync(_newBook, _initialCopies);
+        _newBook = new();
+        _showBookModal = false;
+        ToastSvc.ShowSuccess("تم حفظ بيانات الكتاب بنجاح.");
+        await LoadAsync();
+    }
+
+    private void OpenCopyModal(BookDto b) { _copyBookId = b.BookId; _copyBookTitle = b.Title; _copyShelf = "A-01"; _copyBarcode = null; _showCopyModal = true; }
+    private async Task SaveCopyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_copyShelf)) return;
+        await LibraryService.AddCopyAsync(_copyBookId, _copyShelf, _copyBarcode);
+        _showCopyModal = false;
+        ToastSvc.ShowSuccess("تمت إضافة النسخة للمكتبة.");
+        await LoadAsync();
+    }
+
+    private async Task ConfirmArchiveBookAsync()
+    {
+        if (_archiveTarget is null) return;
+        try
+        {
+            await LibraryService.ArchiveBookAsync(_archiveTarget.BookId);
+            ToastSvc.ShowInfo("تمت أرشفة الكتاب.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _archiveTarget = null; }
+    }
+
+    private async Task BorrowAsync()
+    {
+        if (_borrowStudentId == 0 || _borrowCopyId == 0) return;
+        try
+        {
+            await LibraryService.BorrowBookAsync(_borrowStudentId, _borrowCopyId, _borrowDueDate);
+            _showBorrowModal = false;
+            ToastSvc.ShowSuccess("تم تسجيل الإعارة.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+    }
+
+    private async Task ReturnAsync(int id)
+    {
+        await LibraryService.ReturnBookAsync(id);
+        ToastSvc.ShowSuccess("تم تسجيل إرجاع الكتاب.");
+        await LoadAsync();
+    }
+
+    private async Task ToggleOverdueAsync() { _overdueOnly = !_overdueOnly; await LoadAsync(); }
+}

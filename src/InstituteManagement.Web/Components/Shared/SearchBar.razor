@@ -1,0 +1,38 @@
+<div class="input-group input-group-sm">
+    <span class="input-group-text bg-transparent"><i class="bi bi-search text-muted"></i></span>
+    <input type="text" class="form-control" placeholder="@Placeholder"
+           value="@Value"
+           @oninput="OnInputAsync"
+           @onkeydown="OnKeyDownAsync" />
+    @if (!string.IsNullOrWhiteSpace(Value))
+    {
+        <button class="btn btn-outline-secondary" type="button" @onclick="ClearAsync" title="مسح">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "بحث...";
+    [Parameter] public EventCallback OnSearch { get; set; }
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString();
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await OnSearch.InvokeAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        Value = string.Empty;
+        await ValueChanged.InvokeAsync(Value);
+        await OnSearch.InvokeAsync();
+    }
+}

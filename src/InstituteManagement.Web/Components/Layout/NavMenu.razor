@@ -1,30 +1,161 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">InstituteManagement.Web</a>
-    </div>
+@inject AppUiState UiState
+
+<div class="hti-brand justify-content-between">
+    <InstituteLogo Size="44"
+                   ShowTitle="true"
+                   ShowEnglishTitle="false"
+                   Subtitle="@UiState.T("نظام الإدارة المتكامل", "Integrated Management")" />
+    <button class="btn btn-sm text-white-50 d-none d-lg-inline-flex p-1 border-0"
+            @onclick="OnToggleCollapse"
+            title="@UiState.T("طي / توسيع القائمة", "Collapse / Expand")">
+        <i class="bi @(IsCollapsed ? "bi-layout-sidebar-inset-reverse" : "bi-layout-sidebar-inset") fs-5"></i>
+    </button>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
-
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+<nav class="py-2 flex-grow-1" @onclick="OnItemClicked">
+    <AuthorizeView Roles="SuperAdmin,Dean">
+        <div class="hti-nav-group">@UiState.T("القيادة والحوكمة", "Leadership")</div>
+        <AuthorizeView Roles="SuperAdmin" Context="saCtx">
+            <NavLink class="hti-nav-link" href="/" Match="NavLinkMatch.All" title="@UiState.T("لوحة التحكم الرئيسية", "Dashboard")">
+                <i class="bi bi-speedometer2"></i>
+                <span class="hti-nav-label">@UiState.T("لوحة التحكم الرئيسية", "Super Admin")</span>
             </NavLink>
-        </div>
+        </AuthorizeView>
+        <NavLink class="hti-nav-link" href="/dean" title="@UiState.T("لوحة عميد المعهد", "Dean")">
+            <i class="bi bi-award-fill"></i>
+            <span class="hti-nav-label">@UiState.T("لوحة عميد المعهد", "Institute Dean")</span>
+        </NavLink>
+        <NavLink class="hti-nav-link" href="/admin-operations" title="@UiState.T("الشئون الإدارية والخدمات", "Operations & Services")">
+            <i class="bi bi-building-gear"></i>
+            <span class="hti-nav-label">@UiState.T("الشئون الإدارية والخدمات", "Operations & Services")</span>
+        </NavLink>
+    </AuthorizeView>
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Counter
-            </NavLink>
-        </div>
+    <div class="hti-nav-group">@UiState.T("الشئون التعليمية والطلابية", "Academic & Students")</div>
+    <AuthorizeView Policy="@AppPolicies.StudentAffairsAccess">
+        <NavLink class="hti-nav-link" href="/student-affairs" title="@UiState.T("شؤون الطلاب", "Student Affairs")">
+            <i class="bi bi-people-fill"></i>
+            <span class="hti-nav-label">@UiState.T("شؤون الطلاب", "Student Affairs")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.FinancialAffairsAccess">
+        <NavLink class="hti-nav-link" href="/financial-affairs" title="@UiState.T("الشؤون المالية", "Financial Affairs")">
+            <i class="bi bi-cash-coin"></i>
+            <span class="hti-nav-label">@UiState.T("الشؤون المالية", "Financial Affairs")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.AcademicAffairsAccess">
+        <NavLink class="hti-nav-link" href="/academic-affairs" title="@UiState.T("الشؤون الأكاديمية", "Academic Affairs")">
+            <i class="bi bi-mortarboard-fill"></i>
+            <span class="hti-nav-label">@UiState.T("الشؤون الأكاديمية", "Academic Affairs")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.ExamsControlAccess">
+        <NavLink class="hti-nav-link" href="/exams-control" title="@UiState.T("الامتحانات والكنترول", "Exams & Control")">
+            <i class="bi bi-clipboard2-check-fill"></i>
+            <span class="hti-nav-label">@UiState.T("الامتحانات والكنترول", "Exams & Control")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.AcademicStaffAccess">
+        <NavLink class="hti-nav-link" href="/academic-staff" title="@UiState.T("أعضاء هيئة التدريس", "Academic Staff")">
+            <i class="bi bi-person-workspace"></i>
+            <span class="hti-nav-label">@UiState.T("أعضاء هيئة التدريس", "Academic Staff")</span>
+        </NavLink>
+    </AuthorizeView>
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
-            </NavLink>
-        </div>
-    </nav>
+    <div class="hti-nav-group">@UiState.T("الإدارات والمرافق", "Departments & Campus")</div>
+    <AuthorizeView Policy="@AppPolicies.PublicRelationsAccess">
+        <NavLink class="hti-nav-link" href="/public-relations" title="@UiState.T("العلاقات العامة", "Public Relations")">
+            <i class="bi bi-megaphone-fill"></i>
+            <span class="hti-nav-label">@UiState.T("العلاقات العامة", "Public Relations")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.MarketingAccess">
+        <NavLink class="hti-nav-link" href="/marketing" title="@UiState.T("التسويق", "Marketing")">
+            <i class="bi bi-graph-up-arrow"></i>
+            <span class="hti-nav-label">@UiState.T("التسويق", "Marketing")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.YouthCareAccess">
+        <NavLink class="hti-nav-link" href="/youth-care" title="@UiState.T("رعاية الشباب", "Youth Care")">
+            <i class="bi bi-trophy-fill"></i>
+            <span class="hti-nav-label">@UiState.T("رعاية الشباب", "Youth Care")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.SecurityAccess">
+        <NavLink class="hti-nav-link" href="/security" title="@UiState.T("الأمن والسلامة", "Security & Safety")">
+            <i class="bi bi-shield-check"></i>
+            <span class="hti-nav-label">@UiState.T("الأمن والسلامة", "Security & Safety")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.LibraryAccess">
+        <NavLink class="hti-nav-link" href="/library" title="@UiState.T("المكتبة المركزية", "Library")">
+            <i class="bi bi-book-half"></i>
+            <span class="hti-nav-label">@UiState.T("المكتبة المركزية", "Central Library")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.LaboratoriesAccess">
+        <NavLink class="hti-nav-link" href="/laboratories" title="@UiState.T("المعامل والتجهيزات", "Laboratories")">
+            <i class="bi bi-cpu-fill"></i>
+            <span class="hti-nav-label">@UiState.T("المعامل والتجهيزات", "Laboratories")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.ItDepartmentAccess">
+        <NavLink class="hti-nav-link" href="/it-department" title="@UiState.T("تكنولوجيا المعلومات", "IT Department")">
+            <i class="bi bi-hdd-network-fill"></i>
+            <span class="hti-nav-label">@UiState.T("تكنولوجيا المعلومات", "IT Department")</span>
+        </NavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AppPolicies.CafeteriaAccess">
+        <NavLink class="hti-nav-link" href="/cafeteria" title="@UiState.T("الكافتيريا", "Cafeteria")">
+            <i class="bi bi-cup-hot-fill"></i>
+            <span class="hti-nav-label">@UiState.T("الكافتيريا", "Cafeteria")</span>
+        </NavLink>
+    </AuthorizeView>
+
+    <AuthorizeView Roles="Student">
+        <div class="hti-nav-group">@UiState.T("بوابة الطالب", "Student Portal")</div>
+        <NavLink class="hti-nav-link" href="/student-portal" title="@UiState.T("بوابة الطالب", "My Portal")">
+            <i class="bi bi-person-badge-fill"></i>
+            <span class="hti-nav-label">@UiState.T("ملفي الأكاديمي والمالي", "My Portal")</span>
+        </NavLink>
+    </AuthorizeView>
+
+    <AuthorizeView Roles="SuperAdmin,Dean">
+        <div class="hti-nav-group">@UiState.T("التقارير والتحليلات", "Analytics")</div>
+        <NavLink class="hti-nav-link" href="/reports" title="@UiState.T("التقارير والتحليلات", "Reports")">
+            <i class="bi bi-file-earmark-bar-graph-fill"></i>
+            <span class="hti-nav-label">@UiState.T("التقارير والتحليلات", "Reports & Analytics")</span>
+        </NavLink>
+    </AuthorizeView>
+
+    <AuthorizeView Roles="SuperAdmin">
+        <div class="hti-nav-group">@UiState.T("الإدارة والنظام", "Administration")</div>
+        <NavLink class="hti-nav-link" href="/admin/users" Match="NavLinkMatch.All" title="@UiState.T("إدارة المستخدمين", "Users")">
+            <i class="bi bi-people"></i>
+            <span class="hti-nav-label">@UiState.T("إدارة المستخدمين", "Users Management")</span>
+        </NavLink>
+        <NavLink class="hti-nav-link" href="/admin/roles" Match="NavLinkMatch.All" title="@UiState.T("الصلاحيات والأدوار", "Roles & Permissions")">
+            <i class="bi bi-key-fill"></i>
+            <span class="hti-nav-label">@UiState.T("الصلاحيات والأدوار", "Roles & Permissions")</span>
+        </NavLink>
+        <NavLink class="hti-nav-link" href="/admin/audit-logs" title="@UiState.T("سجل التدقيق", "Audit Logs")">
+            <i class="bi bi-journal-text"></i>
+            <span class="hti-nav-label">@UiState.T("سجل التدقيق", "Audit Logs")</span>
+        </NavLink>
+        <NavLink class="hti-nav-link" href="/admin/settings" title="@UiState.T("إعدادات النظام", "Settings")">
+            <i class="bi bi-sliders"></i>
+            <span class="hti-nav-label">@UiState.T("إعدادات النظام", "System Settings")</span>
+        </NavLink>
+    </AuthorizeView>
+</nav>
+
+<div class="p-3 border-top border-white border-opacity-10 small text-center text-white-50 hti-brand-text">
+    <div>HTI Beni Suef v2.0</div>
 </div>
 
+@code {
+    [Parameter] public bool IsCollapsed { get; set; }
+    [Parameter] public EventCallback OnToggleCollapse { get; set; }
+    [Parameter] public EventCallback OnItemClicked { get; set; }
+}

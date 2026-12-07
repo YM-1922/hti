@@ -1,0 +1,340 @@
+@page "/financial-affairs"
+@attribute [Authorize(Policy = AppPolicies.FinancialAffairsAccess)]
+@inject IFinanceService FinanceService
+@inject IStudentService StudentService
+@inject IAcademicService AcademicService
+@inject FluentValidation.IValidator<StudentPaymentDto> PaymentValidator
+@inject FluentValidation.IValidator<StudentFeeDto> FeeValidator
+@inject AuthenticationStateProvider AuthProvider
+@inject ToastService ToastSvc
+
+<PageTitle>الشؤون المالية | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة الشؤون المالية"
+            Description="الرسوم الدراسية، التحصيلات، الأقساط، المرتجعات، وإيصالات الدفع — رئيس الإدارة: أحمد عثمان"
+            Icon="bi-cash-coin"
+            Breadcrumbs="@(new() { new("الشؤون المالية") })">
+    <Actions>
+        <a href="/api/export/payments/excel?search=@Uri.EscapeDataString(_search ?? "")&status=@Uri.EscapeDataString(_statusFilter ?? "")&fromDate=@(_fromDate?.ToString("yyyy-MM-dd") ?? "")&toDate=@(_toDate?.ToString("yyyy-MM-dd") ?? "")" target="_blank" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i> Excel
+        </a>
+        <a href="/api/export/payments/pdf?search=@Uri.EscapeDataString(_search ?? "")&status=@Uri.EscapeDataString(_statusFilter ?? "")&fromDate=@(_fromDate?.ToString("yyyy-MM-dd") ?? "")&toDate=@(_toDate?.ToString("yyyy-MM-dd") ?? "")" target="_blank" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+        </a>
+        <button class="btn btn-outline-info btn-sm" @onclick="() => _showInstallmentModal = true">
+            <i class="bi bi-calendar2-range me-1"></i> توليد أقساط
+        </button>
+        <button class="btn btn-outline-primary btn-sm" @onclick="() => _showFeeModal = true">
+            <i class="bi bi-plus-lg me-1"></i> قيد رسوم طالب
+        </button>
+        <button class="btn btn-primary btn-sm" @onclick="() => _showPayModal = true">
+            <i class="bi bi-cash-stack me-1"></i> تسجيل دفعة / سداد
+        </button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><StatCard Title="إجمالي المحصل" Value="@($"{_summary.TotalCollected:N2} ج.م")" Description="@($"اليوم: {_summary.TodayCollected:N0} | الشهر: {_summary.MonthCollected:N0}")" Icon="bi-cash-stack" IconBgClass="bg-success-subtle text-success" ValueClass="text-success" /></div>
+    <div class="col-md-3"><StatCard Title="المستحقات المتبقية" Value="@($"{_summary.TotalPending:N2} ج.م")" Description="@($"من أصل {_summary.TotalBilled:N0} ج.م")" Icon="bi-hourglass-split" IconBgClass="bg-warning-subtle text-warning" ValueClass="text-warning" /></div>
+    <div class="col-md-3"><StatCard Title="إجمالي المرتجعات" Value="@($"{_summary.TotalRefunded:N2} ج.م")" Description="عمليات الاسترداد" Icon="bi-arrow-counterclockwise" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
+    <div class="col-md-3"><StatCard Title="نسبة التحصيل" Value="@($"{_summary.CollectionPercentage}%")" Description="@($"السنوي: {_summary.YearCollected:N0} ج.م")" Icon="bi-pie-chart-fill" IconBgClass="bg-primary-subtle text-primary" ValueClass="text-primary" /></div>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><button class="nav-link @(_tab == "payments" ? "active" : "")" @onclick='() => _tab = "payments"'>سجل المدفوعات والإيصالات</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "fees" ? "active" : "")" @onclick='() => _tab = "fees"'>الرسوم والأقساط المستحقة (@_fees.Count)</button></li>
+</ul>
+
+@if (_tab == "payments")
+{
+    <FilterPanel>
+        <div class="col-md-4"><SearchBar @bind-Value="_search" Placeholder="بحث بكود الطالب أو الاسم أو رقم الإيصال..." OnSearch="LoadAsync" /></div>
+        <div class="col-md-2">
+            <select class="form-select form-select-sm" @bind="_statusFilter" @bind:after="LoadAsync">
+                <option value="">كل الحالات</option>
+                <option value="Paid">مدفوع (Paid)</option>
+                <option value="Pending">معلق (Pending)</option>
+                <option value="Refunded">مسترد (Refunded)</option>
+            </select>
+        </div>
+        <div class="col-md-2"><input type="date" class="form-control form-control-sm" @bind="_fromDate" title="من تاريخ" /></div>
+        <div class="col-md-2"><input type="date" class="form-control form-control-sm" @bind="_toDate" title="إلى تاريخ" /></div>
+        <div class="col-md-2"><button class="btn btn-primary btn-sm w-100" @onclick="LoadAsync">تطبيق الفلتر</button></div>
+    </FilterPanel>
+
+    <DataTable TItem="StudentPaymentDto" Items="_payments.Items" IsLoading="_loading" EmptyTitle="لا توجد مدفوعات مسجلة">
+        <HeaderTemplate>
+            <th>رقم الإيصال</th><th>كود الطالب</th><th>اسم الطالب</th><th>النوع</th><th>الطريقة</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th>
+        </HeaderTemplate>
+        <RowTemplate Context="p">
+            <td class="fw-bold">@p.ReceiptNumber</td><td>@p.StudentCode</td><td class="fw-semibold">@p.StudentName</td>
+            <td>@p.PaymentType</td><td>@p.PaymentMethod</td><td class="fw-bold text-success">@p.Amount.ToString("N2") ج.م</td>
+            <td>@p.PaymentDate.ToString("yyyy-MM-dd")</td>
+            <td><span class="badge @(p.PaymentStatus == "Paid" ? "bg-success-subtle text-success" : p.PaymentStatus == "Refunded" ? "bg-danger-subtle text-danger" : "bg-warning-subtle text-warning")">@p.PaymentStatus</span></td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <a href="/api/export/payments/@p.PaymentId/receipt" target="_blank" class="btn btn-outline-primary" title="طباعة إيصال PDF"><i class="bi bi-printer"></i></a>
+                    @if (p.PaymentStatus == "Paid")
+                    {
+                        <button class="btn btn-outline-danger" @onclick="() => _refundTarget = p" title="استرداد"><i class="bi bi-arrow-counterclockwise"></i></button>
+                    }
+                </div>
+            </td>
+        </RowTemplate>
+        <Footer><Pagination Page="_payments.Page" TotalPages="_payments.TotalPages" TotalCount="_payments.TotalCount" OnPageChanged="GoToPageAsync" /></Footer>
+    </DataTable>
+}
+else
+{
+    <DataTable TItem="StudentFeeDto" Items="_fees" IsLoading="_loading" EmptyTitle="لا توجد رسوم مستحقة مسجلة">
+        <HeaderTemplate><th>الكود</th><th>الطالب</th><th>الرسوم</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الاستحقاق</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+        <RowTemplate Context="f">
+            <td>@f.StudentCode</td><td class="fw-semibold">@f.StudentName</td><td>@f.FeeTitle</td>
+            <td>@f.TotalAmount.ToString("N2")</td><td class="text-success">@f.PaidAmount.ToString("N2")</td>
+            <td class="text-danger fw-bold">@f.RemainingAmount.ToString("N2")</td>
+            <td>@(f.DueDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+            <td><span class="badge bg-info-subtle text-info">@f.FeeStatus</span></td>
+            <td><button class="btn btn-outline-danger btn-sm" @onclick="() => _deleteFeeTarget = f" title="حذف"><i class="bi bi-trash"></i></button></td>
+        </RowTemplate>
+    </DataTable>
+}
+
+<Modal IsOpen="_showPayModal" Title="تسجيل عملية سداد" SizeClass="modal-md" OnClose="() => _showPayModal = false">
+    <ChildContent>
+        <FormField Label="الطالب" Required="true">
+            <select class="form-select" @bind="_newPayment.StudentId">
+                <option value="0">اختر الطالب...</option>
+                @foreach (var s in _students) { <option value="@s.StudentId">@s.StudentCode - @s.Name</option> }
+            </select>
+        </FormField>
+        <FormField Label="ربط برسم مستحق (اختياري)">
+            <select class="form-select" @bind="_newPayment.FeeId">
+                <option value="">بدون ربط / سداد مباشر</option>
+                @foreach (var f in _fees.Where(x => x.StudentId == _newPayment.StudentId && x.FeeStatus != "Paid"))
+                {
+                    <option value="@f.FeeId">@f.FeeTitle (متبقي: @f.RemainingAmount.ToString("N0"))</option>
+                }
+            </select>
+        </FormField>
+        <FormField Label="المبلغ (ج.م)" Required="true"><input type="number" step="0.01" class="form-control" @bind="_newPayment.Amount" /></FormField>
+        <FormField Label="نوع السداد">
+            <select class="form-select" @bind="_newPayment.PaymentType">
+                <option value="مصروفات دراسية">مصروفات دراسية</option><option value="قسط أول">قسط أول</option>
+                <option value="قسط ثاني">قسط ثاني</option><option value="رسوم امتحانات">رسوم امتحانات</option><option value="رسوم معامل">رسوم معامل</option>
+            </select>
+        </FormField>
+        <FormField Label="طريقة الدفع">
+            <select class="form-select" @bind="_newPayment.PaymentMethod">
+                <option value="Cash">نقدي (Cash)</option><option value="Bank Transfer">تحويل بنكي</option>
+                <option value="Card">بطاقة بنكية</option><option value="Fawry">فوري / دفع إلكتروني</option>
+            </select>
+        </FormField>
+        <FormField Label="ملاحظات"><input class="form-control" @bind="_newPayment.Notes" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showPayModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" disabled="@_saving" @onclick="SavePaymentAsync">حفظ وإصدار إيصال</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showFeeModal" Title="إضافة رسوم / قسط على طالب" SizeClass="modal-md" OnClose="() => _showFeeModal = false">
+    <ChildContent>
+        <FormField Label="الطالب" Required="true">
+            <select class="form-select" @bind="_newFee.StudentId">
+                <option value="0">اختر الطالب...</option>
+                @foreach (var s in _students) { <option value="@s.StudentId">@s.StudentCode - @s.Name</option> }
+            </select>
+        </FormField>
+        <FormField Label="بيان الرسوم" Required="true"><input class="form-control" @bind="_newFee.FeeTitle" /></FormField>
+        <FormField Label="المبلغ المطلوب" Required="true"><input type="number" step="0.01" class="form-control" @bind="_newFee.TotalAmount" /></FormField>
+        <FormField Label="تاريخ الاستحقاق"><input type="date" class="form-control" @bind="_newFee.DueDate" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showFeeModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" disabled="@_saving" @onclick="SaveFeeAsync">حفظ الرسوم</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_refundTarget is not null"
+               Title="تأكيد استرداد مبلغ"
+               Message="@($"هل تريد استرداد الإيصال ({_refundTarget?.ReceiptNumber}) بمبلغ {_refundTarget?.Amount:N2} ج.م؟")"
+               ConfirmText="تأكيد الاسترداد"
+               IsBusy="_saving"
+               OnConfirm="ConfirmRefundAsync"
+               OnCancel="() => _refundTarget = null" />
+
+<ConfirmDialog IsOpen="_deleteFeeTarget is not null"
+               Title="تأكيد حذف رسم مالي"
+               Message="@($"هل تريد حذف الرسم ({_deleteFeeTarget?.FeeTitle}) للطالب {_deleteFeeTarget?.StudentName}؟")"
+               ConfirmText="حذف"
+               IsBusy="_saving"
+               OnConfirm="ConfirmDeleteFeeAsync"
+               OnCancel="() => _deleteFeeTarget = null" />
+
+<Modal IsOpen="_showInstallmentModal" Title="توليد خطة أقساط دراسية لطالب" SizeClass="modal-md" OnClose="() => _showInstallmentModal = false">
+    <ChildContent>
+        <FormField Label="الطالب" Required="true">
+            <select class="form-select" @bind="_instStudentId">
+                <option value="0">اختر الطالب...</option>
+                @foreach (var s in _students) { <option value="@s.StudentId">@s.StudentCode - @s.Name</option> }
+            </select>
+        </FormField>
+        <FormField Label="الفصل الدراسي">
+            <select class="form-select" @bind="_instTermId">
+                <option value="">غير محدد</option>
+                @foreach (var t in _terms) { <option value="@t.TermId">@t.AcademicYearLabel - @t.SemesterName</option> }
+            </select>
+        </FormField>
+        <FormField Label="بيان القسط" Required="true"><input class="form-control" @bind="_instPrefix" /></FormField>
+        <div class="row g-2">
+            <div class="col-md-6"><FormField Label="المبلغ الإجمالي" Required="true"><input type="number" step="0.01" class="form-control" @bind="_instTotal" /></FormField></div>
+            <div class="col-md-6"><FormField Label="عدد الأقساط" Required="true"><input type="number" min="1" max="24" class="form-control" @bind="_instCount" /></FormField></div>
+        </div>
+        <FormField Label="تاريخ أول استحقاق"><input type="date" class="form-control" @bind="_instFirstDue" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showInstallmentModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" disabled="@_saving" @onclick="SaveInstallmentsAsync">توليد الأقساط</button>
+    </Footer>
+</Modal>
+
+@code {
+    private bool _loading = true;
+    private bool _saving;
+    private int _page = 1;
+    private FinancialSummaryDto _summary = new();
+    private PagedResult<StudentPaymentDto> _payments = new();
+    private List<StudentFeeDto> _fees = new();
+    private List<StudentListDto> _students = new();
+    private List<AcademicTermDto> _terms = new();
+    private string _tab = "payments";
+    private string? _search;
+    private string? _statusFilter;
+    private DateOnly? _fromDate;
+    private DateOnly? _toDate;
+    private bool _showPayModal;
+    private bool _showFeeModal;
+    private bool _showInstallmentModal;
+    private int _instStudentId;
+    private int? _instTermId;
+    private string _instPrefix = "مصروفات دراسية";
+    private decimal _instTotal = 6000;
+    private int _instCount = 3;
+    private DateOnly _instFirstDue = DateOnly.FromDateTime(DateTime.Today);
+    private StudentPaymentDto? _refundTarget;
+    private StudentFeeDto? _deleteFeeTarget;
+    private StudentPaymentDto _newPayment = new() { PaymentType = "مصروفات دراسية", PaymentMethod = "Cash", PaymentStatus = "Paid" };
+    private StudentFeeDto _newFee = new() { FeeTitle = "مصروفات دراسية" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _students = (await StudentService.GetStudentsAsync(new StudentFilterQuery { Page = 1, PageSize = 500 })).Items.ToList();
+        _terms = await AcademicService.GetTermsAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _summary = await FinanceService.GetSummaryAsync();
+        _payments = await FinanceService.GetPaymentsAsync(new PagedQuery { Search = _search, Page = _page, PageSize = 20 }, _statusFilter, _fromDate, _toDate);
+        _fees = await FinanceService.GetFeesAsync(_search);
+        _loading = false;
+    }
+
+    private async Task GoToPageAsync(int next) { _page = next; await LoadAsync(); }
+
+    private async Task SavePaymentAsync()
+    {
+        if (_saving) return;
+        var val = await PaymentValidator.ValidateAsync(_newPayment);
+        if (!val.IsValid)
+        {
+            ToastSvc.ShowError(val.Errors[0].ErrorMessage);
+            return;
+        }
+        _saving = true;
+        try
+        {
+            var auth = await AuthProvider.GetAuthenticationStateAsync();
+            var actor = auth.User.FindFirst("FullName")?.Value ?? auth.User.Identity?.Name;
+            await FinanceService.RecordPaymentAsync(_newPayment, null, actor);
+            _showPayModal = false;
+            _newPayment = new() { PaymentType = "مصروفات دراسية", PaymentMethod = "Cash", PaymentStatus = "Paid" };
+            ToastSvc.ShowSuccess("تم تسجيل الدفعة وإصدار الإيصال.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _saving = false; }
+    }
+
+    private async Task SaveFeeAsync()
+    {
+        if (_saving) return;
+        var val = await FeeValidator.ValidateAsync(_newFee);
+        if (!val.IsValid)
+        {
+            ToastSvc.ShowError(val.Errors[0].ErrorMessage);
+            return;
+        }
+        _saving = true;
+        try
+        {
+            await FinanceService.CreateFeeAsync(_newFee);
+            _showFeeModal = false;
+            _newFee = new() { FeeTitle = "مصروفات دراسية" };
+            ToastSvc.ShowSuccess("تم تسجيل الرسوم المستحقة.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _saving = false; }
+    }
+
+    private async Task SaveInstallmentsAsync()
+    {
+        if (_instStudentId <= 0 || _instTotal <= 0 || _instCount <= 0 || string.IsNullOrWhiteSpace(_instPrefix) || _saving)
+        {
+            ToastSvc.ShowError("يرجى استكمال بيانات الطالب والمبلغ وعدد الأقساط.");
+            return;
+        }
+        _saving = true;
+        try
+        {
+            await FinanceService.CreateInstallmentsAsync(_instStudentId, _instTermId, _instPrefix, _instTotal, _instCount, _instFirstDue);
+            _showInstallmentModal = false;
+            ToastSvc.ShowSuccess($"تم توليد {_instCount} أقساط بنجاح.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _saving = false; }
+    }
+
+    private async Task ConfirmDeleteFeeAsync()
+    {
+        if (_deleteFeeTarget is null) return;
+        _saving = true;
+        try
+        {
+            await FinanceService.DeleteFeeAsync(_deleteFeeTarget.FeeId);
+            _deleteFeeTarget = null;
+            ToastSvc.ShowSuccess("تم حذف الرسم المالي.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); _deleteFeeTarget = null; }
+        finally { _saving = false; }
+    }
+
+    private async Task ConfirmRefundAsync()
+    {
+        if (_refundTarget is null) return;
+        _saving = true;
+        try
+        {
+            await FinanceService.RefundPaymentAsync(_refundTarget.PaymentId, "استرداد من لوحة الشؤون المالية");
+            _refundTarget = null;
+            ToastSvc.ShowWarning("تم استرداد المبلغ وتحديث الأرصدة.");
+            await LoadAsync();
+        }
+        finally { _saving = false; }
+    }
+}

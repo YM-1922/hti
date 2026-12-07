@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "d:\\hti\\src\\InstituteManagement.Application\\InstituteManagement.Application.csproj": {}
+    "D:\\hti\\src\\InstituteManagement.Application\\InstituteManagement.Application.csproj": {}
   },
   "projects": {
-    "d:\\hti\\src\\InstituteManagement.Application\\InstituteManagement.Application.csproj": {
+    "D:\\hti\\src\\InstituteManagement.Application\\InstituteManagement.Application.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "d:\\hti\\src\\InstituteManagement.Application\\InstituteManagement.Application.csproj",
+        "projectUniqueName": "D:\\hti\\src\\InstituteManagement.Application\\InstituteManagement.Application.csproj",
         "projectName": "InstituteManagement.Application",
-        "projectPath": "d:\\hti\\src\\InstituteManagement.Application\\InstituteManagement.Application.csproj",
+        "projectPath": "D:\\hti\\src\\InstituteManagement.Application\\InstituteManagement.Application.csproj",
         "packagesPath": "C:\\Users\\Joo\\.nuget\\packages\\",
-        "outputPath": "d:\\hti\\src\\InstituteManagement.Application\\obj\\",
+        "outputPath": "D:\\hti\\src\\InstituteManagement.Application\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Joo\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -27,8 +27,8 @@
             "framework": "net10.0",
             "targetAlias": "net10.0",
             "projectReferences": {
-              "d:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj": {
-                "projectPath": "d:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj"
+              "D:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj": {
+                "projectPath": "D:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj"
               }
             }
           }
@@ -353,14 +353,14 @@
         }
       }
     },
-    "d:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj": {
+    "D:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "d:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj",
+        "projectUniqueName": "D:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj",
         "projectName": "InstituteManagement.Domain",
-        "projectPath": "d:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj",
+        "projectPath": "D:\\hti\\src\\InstituteManagement.Domain\\InstituteManagement.Domain.csproj",
         "packagesPath": "C:\\Users\\Joo\\.nuget\\packages\\",
-        "outputPath": "d:\\hti\\src\\InstituteManagement.Domain\\obj\\",
+        "outputPath": "D:\\hti\\src\\InstituteManagement.Domain\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Joo\\AppData\\Roaming\\NuGet\\NuGet.Config"

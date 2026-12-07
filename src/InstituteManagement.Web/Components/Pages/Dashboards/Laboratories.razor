@@ -1,0 +1,236 @@
+@page "/laboratories"
+@attribute [Authorize(Policy = AppPolicies.LaboratoriesAccess)]
+@inject ILaboratoryService LabService
+@inject IAcademicService AcademicService
+@inject ToastService ToastSvc
+
+<PageTitle>المعامل والتجهيزات | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة المعامل والتجهيزات"
+            Description="قاعات المعامل، الأجهزة والمعدات، حالة التشغيل، وطلبات الصيانة"
+            Icon="bi-cpu-fill"
+            Breadcrumbs="@(new() { new("المعامل والتجهيزات") })">
+    <Actions>
+        <a href="/api/export/labs/excel" target="_blank" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i> Excel</a>
+        <a href="/api/export/labs/pdf" target="_blank" class="btn btn-outline-danger btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i> PDF</a>
+        <button class="btn btn-outline-primary btn-sm" @onclick="OpenNewLabModal"><i class="bi bi-building-add me-1"></i> إضافة معمل</button>
+        <button class="btn btn-outline-warning btn-sm" @onclick="() => { _newMaint = new() { Priority = _defaultPriority }; _showMaintModal = true; }"><i class="bi bi-wrench me-1"></i> طلب صيانة</button>
+        <button class="btn btn-primary btn-sm" @onclick="OpenNewEqModal"><i class="bi bi-plus-lg me-1"></i> إضافة جهاز</button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><StatCard Title="إجمالي المعامل" Value="@_labs.Count.ToString()" Icon="bi-cpu-fill" /></div>
+    <div class="col-md-4"><StatCard Title="إجمالي الأجهزة" Value="@_equipment.Count.ToString()" Icon="bi-pc-display" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-md-4"><StatCard Title="تحتاج صيانة / تالفة" Value="@_equipment.Count(e => e.EquipmentCondition == "Needs Maintenance" || e.EquipmentCondition == "Damaged").ToString()" Icon="bi-tools" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
+</div>
+
+<div class="d-flex flex-column gap-3">
+    <DataTable TItem="LaboratoryDto" Items="_labs" IsLoading="_loading" EmptyTitle="لا توجد معامل مسجلة">
+        <Toolbar><h6 class="fw-bold mb-0">قائمة المعامل</h6></Toolbar>
+        <HeaderTemplate><th>المعمل</th><th>النوع</th><th>القاعة</th><th>القسم</th><th>عدد الأجهزة</th><th>تحتاج صيانة</th><th>إجراءات</th></HeaderTemplate>
+        <RowTemplate Context="l">
+            <td class="fw-semibold">@l.LabName</td><td>@(l.LabType ?? "-")</td><td>@l.RoomNumber</td><td>@(l.DeptName ?? "-")</td>
+            <td>@l.EquipmentCount</td><td class="text-danger fw-bold">@l.NeedsMaintenanceCount</td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" @onclick="() => EditLab(l)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف معمل", $"هل تريد حذف معمل {l.LabName}؟", () => LabService.DeleteLaboratoryAsync(l.LabId))'><i class="bi bi-trash"></i></button>
+                </div>
+            </td>
+        </RowTemplate>
+    </DataTable>
+
+    <FilterPanel>
+        <div class="col-md-5"><SearchBar @bind-Value="_eqSearch" Placeholder="بحث في الأجهزة أو المعمل أو الرقم التسلسلي..." /></div>
+    </FilterPanel>
+
+    <DataTable TItem="EquipmentDto" Items="FilteredEquipment" IsLoading="_loading" EmptyTitle="لا توجد أجهزة مسجلة">
+        <Toolbar><h6 class="fw-bold mb-0">أجهزة المعامل</h6></Toolbar>
+        <HeaderTemplate><th>الجهاز</th><th>المعمل</th><th>النوع</th><th>الرقم التسلسلي</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+        <RowTemplate Context="e">
+            <td class="fw-semibold">@e.EquipmentName</td><td>@e.LabName</td><td>@(e.EquipmentType ?? "-")</td><td>@e.SerialNumber</td>
+            <td><span class="badge @(e.EquipmentCondition == "Good" || e.EquipmentCondition == "New" ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">@e.EquipmentCondition</span></td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" @onclick="() => EditEq(e)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف جهاز", $"هل تريد حذف {e.EquipmentName}؟", () => LabService.DeleteEquipmentAsync(e.EquipmentId))'><i class="bi bi-trash"></i></button>
+                </div>
+            </td>
+        </RowTemplate>
+    </DataTable>
+
+    <DataTable TItem="MaintenanceRequestDto" Items="_maintenance" IsLoading="_loading" EmptyTitle="لا توجد طلبات صيانة">
+        <Toolbar><h6 class="fw-bold mb-0">طلبات الصيانة</h6></Toolbar>
+        <HeaderTemplate><th>الطلب</th><th>الجهاز</th><th>الأولوية</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+        <RowTemplate Context="m">
+            <td>@m.Title</td><td>@m.EquipmentName</td><td>@m.Priority</td><td>@m.Status</td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    @if (m.Status != "Resolved") { <button class="btn btn-outline-success" @onclick="() => ResolveMaintAsync(m)">تم الإصلاح</button> }
+                    <button class="btn btn-outline-danger" @onclick='() => AskConfirm("حذف طلب صيانة", $"هل تريد حذف طلب ({m.Title})؟", () => LabService.DeleteMaintenanceRequestAsync(m.RequestId))'><i class="bi bi-trash"></i></button>
+                </div>
+            </td>
+        </RowTemplate>
+    </DataTable>
+</div>
+
+<Modal IsOpen="_showLabModal" Title="@(_newLab.LabId == 0 ? "إضافة معمل جديد" : "تعديل بيانات المعمل")" SizeClass="modal-md" OnClose="() => _showLabModal = false">
+    <ChildContent>
+        <FormField Label="اسم المعمل" Required="true"><input class="form-control" @bind="_newLab.LabName" /></FormField>
+        <FormField Label="القاعة المرتبطة" Required="true">
+            <select class="form-select" @bind="_newLab.RoomId">
+                @foreach (var r in _rooms) { <option value="@r.RoomId">@r.RoomNumber (@r.RoomType)</option> }
+            </select>
+        </FormField>
+        <FormField Label="القسم العلمي">
+            <select class="form-select" @bind="_newLab.DeptId">
+                <option value="">عام / مشترك</option>
+                @foreach (var d in _departments) { <option value="@d.DeptId">@d.DeptName</option> }
+            </select>
+        </FormField>
+        <FormField Label="نوع المعمل"><input class="form-control" @bind="_newLab.LabType" placeholder="حاسب آلي / كهرباء / ميكاترونكس" /></FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showLabModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveLabAsync">حفظ</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showEqModal" Title="@(_newEq.EquipmentId == 0 ? "إضافة جهاز لمعمل" : "تعديل بيانات جهاز")" SizeClass="modal-md" OnClose="() => _showEqModal = false">
+    <ChildContent>
+        <FormField Label="المعمل">
+            <select class="form-select" @bind="_newEq.LabId">
+                @foreach (var l in _labs) { <option value="@l.LabId">@l.LabName (@l.RoomNumber)</option> }
+            </select>
+        </FormField>
+        <FormField Label="اسم الجهاز" Required="true"><input class="form-control" @bind="_newEq.EquipmentName" /></FormField>
+        <FormField Label="النوع / الموديل"><input class="form-control" @bind="_newEq.EquipmentType" /></FormField>
+        <FormField Label="الرقم التسلسلي"><input class="form-control" @bind="_newEq.SerialNumber" /></FormField>
+        <FormField Label="الحالة">
+            <select class="form-select" @bind="_newEq.EquipmentCondition">
+                <option value="New">جديد (New)</option><option value="Good">جيد (Good)</option>
+                <option value="Needs Maintenance">يحتاج صيانة</option><option value="Damaged">تالف (Damaged)</option>
+            </select>
+        </FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showEqModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" @onclick="SaveEqAsync">حفظ الجهاز</button>
+    </Footer>
+</Modal>
+
+<Modal IsOpen="_showMaintModal" Title="رفع طلب صيانة" SizeClass="modal-md" OnClose="() => _showMaintModal = false">
+    <ChildContent>
+        <FormField Label="الجهاز">
+            <select class="form-select" @bind="_newMaint.EquipmentId">
+                <option value="">اختر الجهاز...</option>
+                @foreach (var eq in _equipment) { <option value="@eq.EquipmentId">@eq.EquipmentName (@eq.LabName)</option> }
+            </select>
+        </FormField>
+        <FormField Label="وصف العطل" Required="true"><input class="form-control" @bind="_newMaint.Title" /></FormField>
+        <FormField Label="الأولوية">
+            <select class="form-select" @bind="_newMaint.Priority">
+                <option value="Low">منخفضة</option><option value="Medium">متوسطة</option><option value="High">عالية</option>
+            </select>
+        </FormField>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showMaintModal = false">إلغاء</button>
+        <button class="btn btn-warning btn-sm" @onclick="SaveMaintAsync">رفع الطلب</button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_confirmAction is not null" Title="@_confirmTitle" Message="@_confirmMessage" ConfirmText="حذف"
+               OnConfirm="ExecuteConfirmAsync" OnCancel="() => _confirmAction = null" />
+
+@code {
+    private const string _defaultPriority = "Medium";
+    private bool _loading = true;
+    private bool _showLabModal;
+    private bool _showEqModal;
+    private bool _showMaintModal;
+    private string? _eqSearch;
+    private string _confirmTitle = "";
+    private string _confirmMessage = "";
+    private Func<Task>? _confirmAction;
+
+    private List<LaboratoryDto> _labs = new();
+    private List<EquipmentDto> _equipment = new();
+    private List<MaintenanceRequestDto> _maintenance = new();
+    private List<RoomDto> _rooms = new();
+    private List<DepartmentDto> _departments = new();
+    private LaboratoryDto _newLab = new();
+    private EquipmentDto _newEq = new() { EquipmentCondition = "Good" };
+    private MaintenanceRequestDto _newMaint = new() { Priority = "Medium" };
+
+    private IEnumerable<EquipmentDto> FilteredEquipment => string.IsNullOrWhiteSpace(_eqSearch)
+        ? _equipment
+        : _equipment.Where(e => e.EquipmentName.Contains(_eqSearch, StringComparison.OrdinalIgnoreCase) || e.LabName.Contains(_eqSearch, StringComparison.OrdinalIgnoreCase) || (e.SerialNumber != null && e.SerialNumber.Contains(_eqSearch, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rooms = await AcademicService.GetRoomsAsync();
+        _departments = await AcademicService.GetDepartmentsAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _labs = await LabService.GetLaboratoriesAsync();
+        _equipment = await LabService.GetEquipmentAsync();
+        _maintenance = await LabService.GetMaintenanceRequestsAsync();
+        if (_newEq.LabId == 0 && _labs.Count > 0) _newEq.LabId = _labs[0].LabId;
+        _loading = false;
+    }
+
+    private void AskConfirm(string title, string message, Func<Task> action) { _confirmTitle = title; _confirmMessage = message; _confirmAction = action; }
+    private async Task ExecuteConfirmAsync()
+    {
+        if (_confirmAction is null) return;
+        try { await _confirmAction(); ToastSvc.ShowSuccess("تم تنفيذ الإجراء بنجاح."); await LoadAsync(); }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _confirmAction = null; }
+    }
+
+    private void OpenNewLabModal() { _newLab = new() { RoomId = _rooms.FirstOrDefault()?.RoomId ?? 0 }; _showLabModal = true; }
+    private void EditLab(LaboratoryDto l) { _newLab = new() { LabId = l.LabId, RoomId = l.RoomId, DeptId = l.DeptId, LabName = l.LabName, LabType = l.LabType }; _showLabModal = true; }
+    private async Task SaveLabAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newLab.LabName) || _newLab.RoomId == 0) return;
+        await LabService.SaveLaboratoryAsync(_newLab);
+        _showLabModal = false;
+        ToastSvc.ShowSuccess("تم حفظ بيانات المعمل.");
+        await LoadAsync();
+    }
+
+    private void OpenNewEqModal() { _newEq = new() { LabId = _labs.FirstOrDefault()?.LabId ?? 0, EquipmentCondition = "Good" }; _showEqModal = true; }
+    private void EditEq(EquipmentDto e) { _newEq = new() { EquipmentId = e.EquipmentId, LabId = e.LabId, EquipmentName = e.EquipmentName, EquipmentType = e.EquipmentType, SerialNumber = e.SerialNumber, EquipmentCondition = e.EquipmentCondition }; _showEqModal = true; }
+    private async Task SaveEqAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newEq.EquipmentName) || _newEq.LabId == 0) return;
+        await LabService.SaveEquipmentAsync(_newEq);
+        _showEqModal = false;
+        ToastSvc.ShowSuccess("تم حفظ الجهاز.");
+        await LoadAsync();
+    }
+
+    private async Task SaveMaintAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newMaint.Title)) return;
+        await LabService.SaveMaintenanceRequestAsync(_newMaint);
+        _newMaint = new() { Priority = "Medium" };
+        _showMaintModal = false;
+        ToastSvc.ShowWarning("تم تسجيل طلب الصيانة.");
+        await LoadAsync();
+    }
+
+    private async Task ResolveMaintAsync(MaintenanceRequestDto m)
+    {
+        m.Status = "Resolved";
+        await LabService.SaveMaintenanceRequestAsync(m);
+        ToastSvc.ShowSuccess("تم إغلاق طلب الصيانة.");
+        await LoadAsync();
+    }
+}

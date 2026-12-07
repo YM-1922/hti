@@ -1,0 +1,12 @@
+D:\hti\src\InstituteManagement.Domain\bin\Release\net10.0\InstituteManagement.Domain.deps.json
+D:\hti\src\InstituteManagement.Domain\bin\Release\net10.0\InstituteManagement.Domain.dll
+D:\hti\src\InstituteManagement.Domain\bin\Release\net10.0\InstituteManagement.Domain.pdb
+D:\hti\src\InstituteManagement.Domain\obj\Release\net10.0\InstituteManagement.Domain.GeneratedMSBuildEditorConfig.editorconfig
+D:\hti\src\InstituteManagement.Domain\obj\Release\net10.0\InstituteManagement.Domain.AssemblyInfoInputs.cache
+D:\hti\src\InstituteManagement.Domain\obj\Release\net10.0\InstituteManagement.Domain.AssemblyInfo.cs
+D:\hti\src\InstituteManagement.Domain\obj\Release\net10.0\InstituteManagement.Domain.csproj.CoreCompileInputs.cache
+D:\hti\src\InstituteManagement.Domain\obj\Release\net10.0\InstituteManagement.Domain.sourcelink.json
+D:\hti\src\InstituteManagement.Domain\obj\Release\net10.0\InstituteManagement.Domain.dll
+D:\hti\src\InstituteManagement.Domain\obj\Release\net10.0\refint\InstituteManagement.Domain.dll
+D:\hti\src\InstituteManagement.Domain\obj\Release\net10.0\InstituteManagement.Domain.pdb
+D:\hti\src\InstituteManagement.Domain\obj\Release\net10.0\ref\InstituteManagement.Domain.dll

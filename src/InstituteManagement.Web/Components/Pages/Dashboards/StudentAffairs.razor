@@ -1,0 +1,357 @@
+@page "/student-affairs"
+@attribute [Authorize(Policy = AppPolicies.StudentAffairsAccess)]
+@inject IStudentService StudentService
+@inject IAcademicService AcademicService
+@inject FluentValidation.IValidator<StudentSaveDto> Validator
+@inject AuthenticationStateProvider AuthProvider
+@inject ToastService ToastSvc
+
+<PageTitle>شؤون الطلاب | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة شؤون الطلاب"
+            Description="ملفات الطلاب، القيد، التحويلات، الاستيراد والتصدير — رئيس الإدارة: أستاذ إبراهيم علي"
+            Icon="bi-people-fill"
+            Breadcrumbs="@(new() { new("شؤون الطلاب") })">
+    <Actions>
+        <a href="/api/export/students/excel?search=@Uri.EscapeDataString(_query.Search ?? "")&deptId=@_query.DeptId"
+           target="_blank" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i> تصدير Excel
+        </a>
+        <a href="/api/export/students/pdf?search=@Uri.EscapeDataString(_query.Search ?? "")&deptId=@_query.DeptId"
+           target="_blank" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-file-earmark-pdf me-1"></i> تقرير PDF
+        </a>
+        <label class="btn btn-outline-primary btn-sm mb-0" style="cursor:pointer;">
+            <i class="bi bi-upload me-1"></i> استيراد Excel
+            <InputFile OnChange="ImportExcelAsync" accept=".xlsx" class="d-none" />
+        </label>
+        <button class="btn btn-primary btn-sm" @onclick="OpenCreateModal">
+            <i class="bi bi-person-plus-fill me-1"></i> إضافة طالب جديد
+        </button>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><StatCard Title="إجمالي السجلات المطابقة" Value="@_result.TotalCount.ToString()" Icon="bi-people-fill" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="الأقسام العلمية" Value="@_departments.Count.ToString()" Icon="bi-diagram-3-fill" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="النشطون في الصفحة" Value="@_result.Items.Count(s => s.Status == "Active").ToString()" Icon="bi-person-check-fill" IconBgClass="bg-success-subtle text-success" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="صفحة العرض" Value="@($"{_result.Page} / {Math.Max(1, _result.TotalPages)}")" Icon="bi-journals" IconBgClass="bg-warning-subtle text-warning" /></div>
+</div>
+
+<FilterPanel>
+    <div class="col-md-4">
+        <label class="form-label small mb-1 fw-semibold">بحث (الاسم / الكود / الرقم القومي)</label>
+        <SearchBar @bind-Value="_query.Search" Placeholder="اكتب الاسم أو الكود أو الرقم القومي..." OnSearch="SearchAsync" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small mb-1 fw-semibold">القسم</label>
+        <select class="form-select form-select-sm" @bind="_query.DeptId">
+            <option value="">كل الأقسام</option>
+            @foreach (var d in _departments) { <option value="@d.DeptId">@d.DeptName</option> }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small mb-1 fw-semibold">الفرقة</label>
+        <select class="form-select form-select-sm" @bind="_query.AcademicYear">
+            <option value="">كل الفرق</option>
+            <option value="1">الأولى</option>
+            <option value="2">الثانية</option>
+            <option value="3">الثالثة</option>
+            <option value="4">الرابعة</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small mb-1 fw-semibold">الحالة</label>
+        <select class="form-select form-select-sm" @bind="_query.Status">
+            <option value="">كل الحالات</option>
+            <option value="Active">نشط (Active)</option>
+            <option value="Graduated">خريج (Graduated)</option>
+            <option value="Suspended">موقوف (Suspended)</option>
+            <option value="Withdrawn">منسحب (Withdrawn)</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" @onclick="SearchAsync">تطبيق</button>
+        <button class="btn btn-outline-secondary btn-sm" @onclick="ResetFiltersAsync">مسح</button>
+    </div>
+</FilterPanel>
+
+<DataTable TItem="StudentListDto" Items="_result.Items" IsLoading="_loading"
+           EmptyTitle="لا توجد سجلات طلاب مطابقة"
+           EmptyDescription="أضف طالباً جديداً أو استورد ملف Excel أو عدّل معايير البحث.">
+    <HeaderTemplate>
+        <th style="cursor:pointer" @onclick='() => SortByAsync("code")'>الكود <i class="bi bi-arrow-down-up small"></i></th>
+        <th style="cursor:pointer" @onclick='() => SortByAsync("name")'>اسم الطالب <i class="bi bi-arrow-down-up small"></i></th>
+        <th>الرقم القومي</th>
+        <th>القسم العلمي</th>
+        <th style="cursor:pointer" @onclick='() => SortByAsync("year")'>الفرقة <i class="bi bi-arrow-down-up small"></i></th>
+        <th>المرحلة</th>
+        <th>الهاتف</th>
+        <th>الحالة</th>
+        <th>إجراءات</th>
+    </HeaderTemplate>
+    <RowTemplate Context="s">
+        <td class="fw-bold text-primary">@s.StudentCode</td>
+        <td><a href="/students/@s.StudentId" class="fw-semibold text-decoration-none">@s.Name</a></td>
+        <td>@(s.NationalId ?? "-")</td>
+        <td>@s.DeptName</td>
+        <td>@(s.AcademicYear?.ToString() ?? "-")</td>
+        <td>@(s.StudyStage ?? "-")</td>
+        <td>@(s.Phone ?? "-")</td>
+        <td><span class="badge @GetStatusBadge(s.Status)">@s.Status</span></td>
+        <td>
+            <div class="btn-group btn-group-sm">
+                <a href="/students/@s.StudentId" class="btn btn-outline-info" title="ملف الطالب الكامل"><i class="bi bi-eye"></i></a>
+                <button class="btn btn-outline-primary" @onclick="() => OpenEditModal(s)" title="تعديل"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-outline-danger" @onclick="() => PromptArchive(s)" title="أرشفة"><i class="bi bi-archive"></i></button>
+            </div>
+        </td>
+    </RowTemplate>
+    <Footer>
+        <Pagination Page="_result.Page" TotalPages="_result.TotalPages" TotalCount="_result.TotalCount" OnPageChanged="GoToPageAsync" />
+    </Footer>
+</DataTable>
+
+<Modal IsOpen="_showModal" Title="@(_editing.StudentId == 0 ? "إضافة طالب جديد" : "تعديل بيانات الطالب")" OnClose="() => _showModal = false">
+    <ChildContent>
+        @if (_validationErrors.Count > 0)
+        {
+            <div class="alert alert-danger py-2 small rounded-3">
+                @foreach (var e in _validationErrors) { <div>• @e</div> }
+            </div>
+        }
+        <div class="row g-2">
+            <div class="col-md-4"><FormField Label="كود الطالب" Required="true"><input class="form-control" @bind="_editing.StudentCode" /></FormField></div>
+            <div class="col-md-8"><FormField Label="الاسم الكامل" Required="true"><input class="form-control" @bind="_editing.Name" /></FormField></div>
+            <div class="col-md-4"><FormField Label="الرقم القومي (14 رقم)"><input class="form-control" maxlength="14" @bind="_editing.NationalId" /></FormField></div>
+            <div class="col-md-4">
+                <FormField Label="القسم العلمي" Required="true">
+                    <select class="form-select" @bind="_editing.DeptId">
+                        @foreach (var d in _departments) { <option value="@d.DeptId">@d.DeptName</option> }
+                    </select>
+                </FormField>
+            </div>
+            <div class="col-md-4"><FormField Label="تاريخ الميلاد"><input type="date" class="form-control" @bind="_editing.BirthDate" /></FormField></div>
+            <div class="col-md-3">
+                <FormField Label="النوع">
+                    <select class="form-select" @bind="_editing.Gender">
+                        <option value="Male">ذكر (Male)</option><option value="Female">أنثى (Female)</option>
+                    </select>
+                </FormField>
+            </div>
+            <div class="col-md-3">
+                <FormField Label="الفرقة الدراسية">
+                    <select class="form-select" @bind="_editing.AcademicYear">
+                        <option value="1">الأولى</option><option value="2">الثانية</option><option value="3">الثالثة</option><option value="4">الرابعة</option>
+                    </select>
+                </FormField>
+            </div>
+            <div class="col-md-3">
+                <FormField Label="المرحلة">
+                    <select class="form-select" @bind="_editing.StudyStage">
+                        <option value="First Stage">المرحلة الأولى</option><option value="Second Stage">المرحلة الثانية</option>
+                    </select>
+                </FormField>
+            </div>
+            <div class="col-md-3">
+                <FormField Label="الحالة">
+                    <select class="form-select" @bind="_editing.Status">
+                        <option value="Active">نشط (Active)</option><option value="Graduated">خريج (Graduated)</option>
+                        <option value="Suspended">موقوف (Suspended)</option><option value="Withdrawn">منسحب (Withdrawn)</option>
+                    </select>
+                </FormField>
+            </div>
+            <div class="col-md-4"><FormField Label="الهاتف"><input class="form-control" @bind="_editing.Phone" /></FormField></div>
+            <div class="col-md-4"><FormField Label="البريد الإلكتروني"><input class="form-control" type="email" @bind="_editing.Email" /></FormField></div>
+            <div class="col-md-4"><FormField Label="تاريخ القبول"><input type="date" class="form-control" @bind="_editing.AdmissionDate" /></FormField></div>
+            <div class="col-12"><FormField Label="العنوان"><input class="form-control" @bind="_editing.Address" /></FormField></div>
+            <div class="col-12"><hr class="my-1" /><div class="small fw-bold text-primary mb-2">بيانات ولي الأمر (اختياري)</div></div>
+            <div class="col-md-5"><FormField Label="اسم ولي الأمر"><input class="form-control" @bind="_editing.GuardianName" /></FormField></div>
+            <div class="col-md-3"><FormField Label="صلة القرابة"><input class="form-control" @bind="_editing.GuardianRelationship" placeholder="الأب / الأم" /></FormField></div>
+            <div class="col-md-4"><FormField Label="هاتف ولي الأمر"><input class="form-control" @bind="_editing.GuardianPhone" /></FormField></div>
+        </div>
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-secondary btn-sm" @onclick="() => _showModal = false">إلغاء</button>
+        <button class="btn btn-primary btn-sm" disabled="@_saving" @onclick="SaveStudentAsync">
+            @if (_saving) { <span class="spinner-border spinner-border-sm me-1"></span> }
+            حفظ البيانات
+        </button>
+    </Footer>
+</Modal>
+
+<ConfirmDialog IsOpen="_archiveTarget is not null"
+               Title="تأكيد أرشفة سجل الطالب"
+               Message="@($"هل تريد أرشفة سجل الطالب ({_archiveTarget?.Name} - {_archiveTarget?.StudentCode})؟")"
+               ConfirmText="أرشفة السجل"
+               IsBusy="_saving"
+               OnConfirm="ConfirmArchiveAsync"
+               OnCancel="() => _archiveTarget = null" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "q")] public string? QuickQuery { get; set; }
+
+    private List<DepartmentDto> _departments = new();
+    private StudentFilterQuery _query = new() { Page = 1, PageSize = 15 };
+    private PagedResult<StudentListDto> _result = new();
+    private bool _loading = true;
+    private bool _showModal;
+    private bool _saving;
+    private StudentSaveDto _editing = new();
+    private StudentListDto? _archiveTarget;
+    private List<string> _validationErrors = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _departments = await AcademicService.GetDepartmentsAsync();
+        if (!string.IsNullOrWhiteSpace(QuickQuery)) _query.Search = QuickQuery;
+        await LoadAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(QuickQuery) && _query.Search != QuickQuery)
+        {
+            _query.Search = QuickQuery;
+            _query.Page = 1;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _result = await StudentService.GetStudentsAsync(_query);
+        _loading = false;
+    }
+
+    private async Task SearchAsync() { _query.Page = 1; await LoadAsync(); }
+    private async Task ResetFiltersAsync() { _query = new() { Page = 1, PageSize = 15 }; await LoadAsync(); }
+    private async Task GoToPageAsync(int page) { _query.Page = page; await LoadAsync(); }
+
+    private async Task SortByAsync(string col)
+    {
+        if (_query.SortBy == col) _query.SortDescending = !_query.SortDescending;
+        else { _query.SortBy = col; _query.SortDescending = false; }
+        await LoadAsync();
+    }
+
+    private void OpenCreateModal()
+    {
+        _validationErrors.Clear();
+        _editing = new StudentSaveDto
+        {
+            DeptId = _departments.FirstOrDefault()?.DeptId ?? 0,
+            AdmissionDate = DateOnly.FromDateTime(DateTime.Today),
+            AcademicYear = 1,
+            StudyStage = "First Stage",
+            Status = "Active"
+        };
+        _showModal = true;
+    }
+
+    private async Task OpenEditModal(StudentListDto item)
+    {
+        _validationErrors.Clear();
+        var detail = await StudentService.GetStudentDetailAsync(item.StudentId);
+        if (detail is null) return;
+        var guardian = detail.Guardians.FirstOrDefault();
+        _editing = new StudentSaveDto
+        {
+            StudentId = detail.StudentId,
+            DeptId = detail.DeptId,
+            StudentCode = detail.StudentCode,
+            NationalId = detail.NationalId,
+            Name = detail.Name,
+            BirthDate = detail.BirthDate,
+            Gender = detail.Gender,
+            Phone = detail.Phone,
+            Email = detail.Email,
+            Address = detail.Address,
+            AdmissionDate = detail.AdmissionDate,
+            AcademicYear = detail.AcademicYear,
+            StudyStage = detail.StudyStage,
+            Status = detail.Status,
+            GuardianName = guardian?.FullName,
+            GuardianRelationship = guardian?.Relationship,
+            GuardianPhone = guardian?.Phone
+        };
+        _showModal = true;
+    }
+
+    private async Task SaveStudentAsync()
+    {
+        if (_saving) return;
+        var val = await Validator.ValidateAsync(_editing);
+        if (!val.IsValid)
+        {
+            _validationErrors = val.Errors.Select(e => e.ErrorMessage).ToList();
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var auth = await AuthProvider.GetAuthenticationStateAsync();
+            var actorName = auth.User.FindFirst("FullName")?.Value ?? auth.User.Identity?.Name;
+            if (_editing.StudentId == 0)
+            {
+                await StudentService.CreateStudentAsync(_editing, null, actorName);
+                ToastSvc.ShowSuccess("تم إضافة الطالب وحفظه في SQL Server.");
+            }
+            else
+            {
+                await StudentService.UpdateStudentAsync(_editing, null, actorName);
+                ToastSvc.ShowSuccess("تم تحديث بيانات الطالب.");
+            }
+            _showModal = false;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _validationErrors = new List<string> { $"خطأ أثناء الحفظ: {ex.InnerException?.Message ?? ex.Message}" };
+        }
+        finally { _saving = false; }
+    }
+
+    private void PromptArchive(StudentListDto s) => _archiveTarget = s;
+
+    private async Task ConfirmArchiveAsync()
+    {
+        if (_archiveTarget is null) return;
+        _saving = true;
+        try
+        {
+            var auth = await AuthProvider.GetAuthenticationStateAsync();
+            var actorName = auth.User.FindFirst("FullName")?.Value ?? auth.User.Identity?.Name;
+            await StudentService.ArchiveStudentAsync(_archiveTarget.StudentId, null, actorName);
+            ToastSvc.ShowWarning($"تمت أرشفة سجل الطالب {_archiveTarget.Name}.");
+            _archiveTarget = null;
+            await LoadAsync();
+        }
+        finally { _saving = false; }
+    }
+
+    private async Task ImportExcelAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            await using var stream = e.File.OpenReadStream(10 * 1024 * 1024);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            ms.Position = 0;
+            var count = await StudentService.ImportStudentsFromExcelAsync(ms);
+            ToastSvc.ShowSuccess($"تم استيراد {count} طالب من ملف Excel.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError($"تعذر استيراد الملف: {ex.Message}"); }
+    }
+
+    private static string GetStatusBadge(string status) => status switch
+    {
+        "Active" => "bg-success-subtle text-success",
+        "Graduated" => "bg-info-subtle text-info",
+        "Suspended" => "bg-danger-subtle text-danger",
+        _ => "bg-secondary-subtle text-secondary"
+    };
+}

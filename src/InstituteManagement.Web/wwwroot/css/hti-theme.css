@@ -1,0 +1,431 @@
+/* ============================================================================
+   Higher Technological Institute - Beni Suef
+   Enterprise Design System (Light & Dark, Arabic RTL & English LTR)
+   ============================================================================ */
+
+:root {
+    --hti-navy: #12345A;
+    --hti-navy-deep: #0C233F;
+    --hti-royal: #2563EB;
+    --hti-cyan: #06B6D4;
+    --hti-bg: #F5F7FB;
+    --hti-surface: #FFFFFF;
+    --hti-surface-alt: #F8FAFC;
+    --hti-border: #E2E8F0;
+    --hti-text: #1E293B;
+    --hti-text-muted: #64748B;
+    --hti-success: #16A34A;
+    --hti-warning: #F59E0B;
+    --hti-danger: #DC2626;
+    --hti-shadow-sm: 0 2px 10px rgba(18, 52, 90, 0.05);
+    --hti-shadow-md: 0 8px 28px rgba(18, 52, 90, 0.08);
+    --hti-radius-sm: 10px;
+    --hti-radius-md: 14px;
+    --hti-radius-lg: 16px;
+    --hti-sidebar-width: 280px;
+    --hti-sidebar-collapsed: 78px;
+}
+
+body.hti-dark,
+[data-theme="dark"] {
+    --hti-bg: #0B1220;
+    --hti-surface: #111A2E;
+    --hti-surface-alt: #18233B;
+    --hti-border: #26344F;
+    --hti-text: #F1F5F9;
+    --hti-text-muted: #94A3B8;
+    --hti-shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.3);
+    --hti-shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+body {
+    background-color: var(--hti-bg);
+    color: var(--hti-text);
+    transition: background-color 0.2s ease, color 0.2s ease;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Shell Layout */
+.hti-shell {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+    overflow-x: hidden;
+}
+
+/* Sidebar */
+.hti-sidebar {
+    width: var(--hti-sidebar-width);
+    background: linear-gradient(180deg, var(--hti-navy) 0%, var(--hti-navy-deep) 100%);
+    color: #E2E8F0;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 1040;
+    transition: width 0.22s ease, transform 0.25s ease;
+    box-shadow: 4px 0 24px rgba(12, 35, 63, 0.14);
+}
+
+.hti-sidebar.collapsed {
+    width: var(--hti-sidebar-collapsed);
+}
+
+.hti-sidebar.collapsed .hti-brand-text,
+.hti-sidebar.collapsed .hti-nav-label,
+.hti-sidebar.collapsed .hti-nav-group {
+    display: none;
+}
+
+.hti-sidebar.collapsed .hti-nav-link {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.hti-sidebar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.hti-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 4px;
+}
+
+.hti-brand {
+    padding: 1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 76px;
+}
+
+.hti-logo-box {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    padding: 4px;
+}
+
+.hti-logo-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.hti-nav-group {
+    padding: 0.85rem 1rem 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #67E8F9;
+    opacity: 0.9;
+    white-space: nowrap;
+}
+
+.hti-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    margin: 0.15rem 0.6rem;
+    border-radius: 11px;
+    color: #CBD5E1;
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 500;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+}
+
+.hti-nav-link i {
+    font-size: 1.08rem;
+    width: 22px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.hti-nav-link:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #FFFFFF;
+}
+
+.hti-nav-link.active {
+    background: linear-gradient(90deg, var(--hti-royal), #1D4ED8);
+    color: #FFFFFF;
+    font-weight: 700;
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.42);
+}
+
+/* Main Content Area */
+.hti-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-inline-start: var(--hti-sidebar-width);
+    transition: margin-inline-start 0.22s ease;
+}
+
+.hti-shell.sidebar-collapsed .hti-main {
+    margin-inline-start: var(--hti-sidebar-collapsed);
+}
+
+.hti-topbar {
+    background: var(--hti-surface);
+    border-bottom: 1px solid var(--hti-border);
+    padding: 0.75rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    box-shadow: var(--hti-shadow-sm);
+}
+
+.hti-content {
+    padding: 1.5rem;
+    flex: 1;
+    max-width: 100%;
+}
+
+/* Cards & Surfaces */
+.hti-card {
+    background: var(--hti-surface);
+    border: 1px solid var(--hti-border);
+    border-radius: var(--hti-radius-md);
+    box-shadow: var(--hti-shadow-sm);
+    color: var(--hti-text);
+}
+
+.hti-hero-banner {
+    background: linear-gradient(135deg, var(--hti-navy) 0%, #1D4ED8 65%, var(--hti-cyan) 140%);
+    border-radius: var(--hti-radius-lg);
+    color: #FFFFFF;
+    padding: 1.5rem;
+    box-shadow: var(--hti-shadow-md);
+}
+
+.hti-kpi-card {
+    background: var(--hti-surface);
+    border: 1px solid var(--hti-border);
+    border-radius: var(--hti-radius-md);
+    padding: 1.15rem 1.25rem;
+    box-shadow: var(--hti-shadow-sm);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+    height: 100%;
+}
+
+.hti-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--hti-shadow-md);
+}
+
+.hti-kpi-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    flex-shrink: 0;
+}
+
+.hti-quick-card {
+    background: var(--hti-surface);
+    border: 1px solid var(--hti-border);
+    border-radius: 14px;
+    padding: 1rem;
+    text-decoration: none;
+    color: var(--hti-text);
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    transition: all 0.16s ease;
+    height: 100%;
+}
+
+.hti-quick-card:hover {
+    border-color: var(--hti-royal);
+    transform: translateY(-2px);
+    box-shadow: var(--hti-shadow-md);
+    color: var(--hti-royal);
+}
+
+/* Tables */
+.hti-table {
+    color: var(--hti-text);
+    margin-bottom: 0;
+}
+
+.hti-table thead th {
+    background: var(--hti-surface-alt);
+    color: var(--hti-text-muted);
+    font-weight: 700;
+    font-size: 0.81rem;
+    border-bottom: 1px solid var(--hti-border);
+    padding: 0.75rem 0.85rem;
+    white-space: nowrap;
+}
+
+.hti-table tbody td {
+    border-color: var(--hti-border);
+    vertical-align: middle;
+    padding: 0.72rem 0.85rem;
+    font-size: 0.9rem;
+}
+
+.hti-table-hover tbody tr:hover {
+    background-color: rgba(37, 99, 235, 0.04);
+}
+
+/* Buttons & Badges */
+.btn {
+    border-radius: var(--hti-radius-sm);
+    font-weight: 600;
+}
+
+.btn-primary {
+    background-color: var(--hti-royal);
+    border-color: var(--hti-royal);
+}
+
+.btn-primary:hover {
+    background-color: #1D4ED8;
+    border-color: #1D4ED8;
+}
+
+.form-control, .form-select {
+    border-radius: var(--hti-radius-sm);
+    border-color: var(--hti-border);
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--hti-royal);
+    box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.16);
+}
+
+/* Dark Mode Form & Bootstrap Overrides */
+body.hti-dark .form-control,
+body.hti-dark .form-select,
+body.hti-dark .input-group-text {
+    background-color: var(--hti-surface-alt);
+    color: var(--hti-text);
+    border-color: var(--hti-border);
+}
+
+body.hti-dark .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--hti-text);
+    --bs-table-striped-color: var(--hti-text);
+    --bs-table-hover-color: var(--hti-text);
+}
+
+body.hti-dark .modal-content,
+body.hti-dark .dropdown-menu {
+    background-color: var(--hti-surface);
+    color: var(--hti-text);
+    border-color: var(--hti-border);
+}
+
+body.hti-dark .dropdown-item {
+    color: var(--hti-text);
+}
+
+body.hti-dark .dropdown-item:hover {
+    background-color: var(--hti-surface-alt);
+}
+
+body.hti-dark .text-muted {
+    color: var(--hti-text-muted) !important;
+}
+
+body.hti-dark .nav-tabs .nav-link.active,
+body.hti-dark .nav-pills .nav-link.active {
+    background-color: var(--hti-royal);
+    color: #fff;
+    border-color: var(--hti-royal);
+}
+
+body.hti-dark .nav-tabs .nav-link {
+    color: var(--hti-text-muted);
+}
+
+body.hti-dark .bg-light {
+    background-color: var(--hti-surface-alt) !important;
+    color: var(--hti-text) !important;
+}
+
+body.hti-dark .border {
+    border-color: var(--hti-border) !important;
+}
+
+/* Mobile Sidebar Backdrop & Responsive Rules */
+.hti-mobile-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 1035;
+}
+
+.hti-mobile-backdrop.show {
+    display: block;
+}
+
+@media (max-width: 991.98px) {
+    .hti-sidebar {
+        width: var(--hti-sidebar-width);
+        inset-block: 0;
+        inset-inline-start: 0;
+        transform: translateX(100%);
+    }
+
+    html[dir="ltr"] .hti-sidebar {
+        transform: translateX(-100%);
+    }
+
+    .hti-sidebar.open {
+        transform: translateX(0) !important;
+    }
+
+    .hti-main,
+    .hti-shell.sidebar-collapsed .hti-main {
+        margin-inline-start: 0;
+    }
+
+    .hti-content {
+        padding: 1rem;
+    }
+
+    .hti-topbar {
+        padding: 0.65rem 1rem;
+    }
+}
+
+/* Toast Notification Stack */
+.hti-toast-container {
+    position: fixed;
+    bottom: 1.25rem;
+    inset-inline-end: 1.25rem;
+    z-index: 1080;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-width: 360px;
+}

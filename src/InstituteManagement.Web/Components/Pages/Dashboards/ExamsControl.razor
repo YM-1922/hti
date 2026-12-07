@@ -1,0 +1,406 @@
+@page "/exams-control"
+@attribute [Authorize(Policy = AppPolicies.ExamsControlAccess)]
+@inject IExamControlService ExamService
+@inject IAcademicService AcademicService
+@inject IStudentService StudentService
+@inject FluentValidation.IValidator<ExamResultEntryDto> ResultValidator
+@inject AuthenticationStateProvider AuthProvider
+@inject ToastService ToastSvc
+
+<PageTitle>الامتحانات والكنترول | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="إدارة الامتحانات والكنترول"
+            Description="لجان الامتحانات، الجداول، رصد الدرجات (عملي ونظري)، واعتماد النتائج — رئيس الكنترول: د. محمد غالب"
+            Icon="bi-clipboard2-check-fill"
+            Breadcrumbs="@(new() { new("الامتحانات والكنترول") })">
+    <Actions>
+        <a href="/api/export/results/excel?examId=@_selectedExamId" target="_blank" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i> تصدير النتائج Excel
+        </a>
+        <a href="/api/export/results/pdf?examId=@_selectedExamId" target="_blank" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-file-earmark-pdf me-1"></i> كشف النتائج PDF
+        </a>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><StatCard Title="إجمالي النتائج المرصودة" Value="@_analytics.TotalResults.ToString()" Icon="bi-clipboard-data" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="الناجحون" Value="@($"{_analytics.PassCount} ({_analytics.PassRate}%)")" Icon="bi-check-circle-fill" IconBgClass="bg-success-subtle text-success" ValueClass="text-success" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="الراسبون" Value="@_analytics.FailCount.ToString()" Icon="bi-x-circle-fill" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
+    <div class="col-6 col-md-3"><StatCard Title="الغياب" Value="@_analytics.AbsentCount.ToString()" Icon="bi-person-dash-fill" IconBgClass="bg-warning-subtle text-warning" ValueClass="text-warning" /></div>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><button class="nav-link @(_tab == "marks" ? "active" : "")" @onclick='() => _tab = "marks"'>رصد الدرجات والنتائج</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "exams" ? "active" : "")" @onclick='() => _tab = "exams"'>الامتحانات والاعتماد</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "committees" ? "active" : "")" @onclick='() => _tab = "committees"'>لجان الامتحانات والجداول</button></li>
+</ul>
+
+@if (_tab == "marks")
+{
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">رصد درجة طالب</h6>
+                <FormField Label="الامتحان" Required="true">
+                    <select class="form-select form-select-sm" @bind="_markEntry.ExamId">
+                        <option value="0">اختر الامتحان...</option>
+                        @foreach (var ex in _exams) { <option value="@ex.ExamId">@ex.CourseName - @ex.ExamType (@ex.MaxMark)</option> }
+                    </select>
+                </FormField>
+                <FormField Label="الطالب" Required="true">
+                    <select class="form-select form-select-sm" @bind="_markEntry.StudentId">
+                        <option value="0">اختر الطالب...</option>
+                        @foreach (var s in _students) { <option value="@s.StudentId">@s.StudentCode - @s.Name</option> }
+                    </select>
+                </FormField>
+                <div class="row g-2">
+                    <div class="col-6"><FormField Label="درجة العملي"><input type="number" step="0.5" class="form-control form-control-sm" @bind="_markEntry.PracticalMark" /></FormField></div>
+                    <div class="col-6"><FormField Label="درجة النظري"><input type="number" step="0.5" class="form-control form-control-sm" @bind="_markEntry.TheoreticalMark" /></FormField></div>
+                </div>
+                <FormField Label="الحالة">
+                    <select class="form-select form-select-sm" @bind="_markEntry.ResultStatus">
+                        <option value="Pending">حساب تلقائي (حاضر)</option>
+                        <option value="Absent">غائب (Absent)</option>
+                    </select>
+                </FormField>
+                <button class="btn btn-primary btn-sm w-100 mt-1" @onclick="SaveMarkAsync">حفظ الدرجة</button>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <FilterPanel>
+                <div class="col-md-5"><SearchBar @bind-Value="_studentCodeSearch" Placeholder="بحث بكود الطالب أو الاسم..." OnSearch="LoadResultsAsync" /></div>
+                <div class="col-md-5">
+                    <select class="form-select form-select-sm" @bind="_selectedExamId" @bind:after="LoadResultsAsync">
+                        <option value="">كل الامتحانات</option>
+                        @foreach (var ex in _exams) { <option value="@ex.ExamId">@ex.CourseName (@ex.ExamType)</option> }
+                    </select>
+                </div>
+                <div class="col-md-2"><button class="btn btn-primary btn-sm w-100" @onclick="LoadResultsAsync">عرض</button></div>
+            </FilterPanel>
+
+            <DataTable TItem="ExamResultEntryDto" Items="_pagedResults" EmptyTitle="لا توجد نتائج مرصودة">
+                <HeaderTemplate><th>الكود</th><th>الطالب</th><th>المقرر</th><th>عملي</th><th>نظري</th><th>الإجمالي</th><th>التقدير</th><th>الحالة</th><th>الاعتماد</th></HeaderTemplate>
+                <RowTemplate Context="r">
+                    <td class="fw-bold">@r.StudentCode</td><td>@r.StudentName</td><td>@r.CourseName</td>
+                    <td>@r.PracticalMark</td><td>@r.TheoreticalMark</td><td class="fw-bold">@r.Mark / @r.MaxMark</td><td>@r.Grade</td>
+                    <td><span class="badge @(r.ResultStatus == "Pass" ? "bg-success-subtle text-success" : r.ResultStatus == "Fail" ? "bg-danger-subtle text-danger" : "bg-warning-subtle text-warning")">@r.ResultStatus</span></td>
+                    <td>@(r.IsPublished ? "معتمدة" : "مسودة")</td>
+                </RowTemplate>
+                <Footer><Pagination Page="_resultPage" TotalPages="_resultTotalPages" TotalCount="_results.Count" OnPageChanged="p => _resultPage = p" /></Footer>
+            </DataTable>
+            <div class="mt-3">
+                <ChartWidget Title="توزيع التقديرات للامتحان المحدد" ChartType="bar"
+                             Items="@(_analytics.GradeDistribution.Select(g => new ChartWidget.ChartItem(g.Grade, g.Count)).ToList())" />
+            </div>
+        </div>
+    </div>
+}
+else if (_tab == "exams")
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-3">@(_newExam.ExamId == 0 ? "إنشاء امتحان" : "تعديل بيانات الامتحان")</h6>
+                <FormField Label="الشعبة الدراسية">
+                    <select class="form-select form-select-sm" @bind="_newExam.SectionId">
+                        <option value="0">اختر الشعبة...</option>
+                        @foreach (var sec in _sections) { <option value="@sec.SectionId">@sec.CourseName (@sec.SectionNumber)</option> }
+                    </select>
+                </FormField>
+                <FormField Label="لجنة الكنترول (اختياري)">
+                    <select class="form-select form-select-sm" @bind="_newExam.CommitteeId">
+                        <option value="">بدون لجنة محددة</option>
+                        @foreach (var c in _committees) { <option value="@c.CommitteeId">@c.CommitteeName</option> }
+                    </select>
+                </FormField>
+                <FormField Label="نوع الامتحان">
+                    <select class="form-select form-select-sm" @bind="_newExam.ExamType">
+                        <option value="Final">نهائي (Final)</option><option value="Midterm">أعمال سنة</option>
+                        <option value="Practical">عملي</option><option value="Quiz">اختبار قصير</option>
+                    </select>
+                </FormField>
+                <FormField Label="النهاية العظمى"><input type="number" class="form-control form-control-sm" @bind="_newExam.MaxMark" /></FormField>
+                <FormField Label="التاريخ"><input type="date" class="form-control form-control-sm" @bind="_newExam.ExamDate" /></FormField>
+                <div class="d-flex gap-2 mt-1">
+                    <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveExamAsync">@(_newExam.ExamId == 0 ? "حفظ الامتحان" : "تحديث الامتحان")</button>
+                    @if (_newExam.ExamId > 0)
+                    {
+                        <button class="btn btn-outline-secondary btn-sm" @onclick="ResetExamForm">إلغاء</button>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <DataTable TItem="ExamDto" Items="_exams" EmptyTitle="لا توجد امتحانات مسجلة">
+                <HeaderTemplate><th>المقرر</th><th>النوع</th><th>التاريخ</th><th>الدرجة</th><th>المرصود</th><th>الحالة</th><th>إجراء الكنترول</th></HeaderTemplate>
+                <RowTemplate Context="ex">
+                    <td class="fw-semibold">@ex.CourseName (@ex.SectionNumber)</td><td>@ex.ExamType</td><td>@ex.ExamDate.ToString("yyyy-MM-dd")</td>
+                    <td>@ex.MaxMark</td><td>@ex.ResultsCount</td>
+                    <td><span class="badge @(ex.IsPublished ? "bg-success" : "bg-secondary")">@(ex.IsPublished ? "منشورة رسمياً" : "قيد الرصد")</span></td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn @(ex.IsPublished ? "btn-outline-warning" : "btn-success")" @onclick="() => _publishTarget = ex">
+                                @(ex.IsPublished ? "إلغاء النشر" : "اعتماد ونشر")
+                            </button>
+                            <button class="btn btn-outline-primary" @onclick="() => EditExam(ex)" title="تعديل"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick="() => _deleteExamTarget = ex" title="حذف"><i class="bi bi-trash"></i></button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-2">@(_newCommittee.CommitteeId == 0 ? "إضافة لجنة كنترول" : "تعديل لجنة الكنترول")</h6>
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <select class="form-select form-select-sm" @bind="_newCommittee.TermId">
+                            @foreach (var t in _terms) { <option value="@t.TermId">@t.AcademicYearLabel - @t.SemesterName</option> }
+                        </select>
+                    </div>
+                    <div class="col-4"><input class="form-control form-control-sm" placeholder="اسم اللجنة" @bind="_newCommittee.CommitteeName" /></div>
+                    <div class="col-4"><input class="form-control form-control-sm" placeholder="المقر" @bind="_newCommittee.Location" /></div>
+                    <div class="col-8">
+                        <select class="form-select form-select-sm" @bind="_newCommittee.HeadStaffId">
+                            <option value="">رئيس اللجنة (اختياري)...</option>
+                            @foreach (var a in _staff) { <option value="@a.AcademicStaffId">@a.Name</option> }
+                        </select>
+                    </div>
+                    <div class="col-4 d-flex gap-1">
+                        <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveCommitteeAsync">@(_newCommittee.CommitteeId == 0 ? "إضافة" : "تحديث")</button>
+                        @if (_newCommittee.CommitteeId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetCommitteeForm">x</button> }
+                    </div>
+                </div>
+                @foreach (var c in _committees)
+                {
+                    <div class="border rounded p-2 mb-1 small d-flex justify-content-between align-items-center">
+                        <div><strong>@c.CommitteeName</strong> — @c.Location (@c.TermLabel)</div>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditCommittee(c)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick="() => _deleteCommitteeTarget = c"><i class="bi bi-trash"></i></button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="hti-card p-3">
+                <h6 class="fw-bold mb-2">@(_newSchedule.ScheduleId == 0 ? "إضافة موعد امتحان" : "تعديل موعد الامتحان")</h6>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <select class="form-select form-select-sm" @bind="_newSchedule.ExamId">
+                            <option value="0">الامتحان...</option>
+                            @foreach (var ex in _exams) { <option value="@ex.ExamId">@ex.CourseName (@ex.ExamType)</option> }
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <select class="form-select form-select-sm" @bind="_newSchedule.RoomId">
+                            <option value="">القاعة / المدرج...</option>
+                            @foreach (var r in _rooms) { <option value="@r.RoomId">@r.RoomNumber</option> }
+                        </select>
+                    </div>
+                    <div class="col-4"><input type="date" class="form-control form-control-sm" @bind="_newSchedule.ExamDate" /></div>
+                    <div class="col-4"><input type="time" class="form-control form-control-sm" @bind="_newSchedule.StartTime" /></div>
+                    <div class="col-4"><input type="time" class="form-control form-control-sm" @bind="_newSchedule.EndTime" /></div>
+                    <div class="col-8"><input class="form-control form-control-sm" placeholder="المراقب / الملاحظ" @bind="_newSchedule.InvigilatorName" /></div>
+                    <div class="col-4 d-flex gap-1">
+                        <button class="btn btn-primary btn-sm flex-fill" @onclick="SaveScheduleAsync">@(_newSchedule.ScheduleId == 0 ? "جدولة" : "تحديث")</button>
+                        @if (_newSchedule.ScheduleId > 0) { <button class="btn btn-outline-secondary btn-sm" @onclick="ResetScheduleForm">x</button> }
+                    </div>
+                </div>
+                @foreach (var s in _schedules)
+                {
+                    <div class="border rounded p-2 mb-1 small d-flex justify-content-between align-items-center">
+                        <div>@s.ExamDate.ToString("yyyy-MM-dd") | @s.ExamLabel (@s.StartTime - @s.EndTime) — @(s.RoomNumber ?? "-")</div>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => EditSchedule(s)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-outline-danger" @onclick="() => _deleteScheduleTarget = s"><i class="bi bi-trash"></i></button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmDialog IsOpen="_publishTarget is not null"
+               Title="@(_publishTarget?.IsPublished == true ? "تأكيد إلغاء نشر النتيجة" : "تأكيد اعتماد ونشر النتيجة رسمياً")"
+               Message="@($"هل تريد {(_publishTarget?.IsPublished == true ? "إلغاء نشر" : "اعتماد ونشر")} نتائج ({_publishTarget?.CourseName} - {_publishTarget?.ExamType}) للطلاب؟")"
+               ConfirmText="تأكيد"
+               OnConfirm="ConfirmPublishAsync"
+               OnCancel="() => _publishTarget = null" />
+
+<ConfirmDialog IsOpen="_deleteExamTarget is not null" Title="حذف امتحان"
+               Message="@($"هل تريد حذف امتحان ({_deleteExamTarget?.CourseName} - {_deleteExamTarget?.ExamType})؟")"
+               ConfirmText="حذف" OnConfirm="ConfirmDeleteExamAsync" OnCancel="() => _deleteExamTarget = null" />
+
+<ConfirmDialog IsOpen="_deleteCommitteeTarget is not null" Title="حذف لجنة"
+               Message="@($"هل تريد حذف لجنة ({_deleteCommitteeTarget?.CommitteeName})؟")"
+               ConfirmText="حذف" OnConfirm="ConfirmDeleteCommitteeAsync" OnCancel="() => _deleteCommitteeTarget = null" />
+
+<ConfirmDialog IsOpen="_deleteScheduleTarget is not null" Title="حذف موعد امتحان"
+               Message="@($"هل تريد حذف موعد ({_deleteScheduleTarget?.ExamLabel})؟")"
+               ConfirmText="حذف" OnConfirm="ConfirmDeleteScheduleAsync" OnCancel="() => _deleteScheduleTarget = null" />
+
+@code {
+    private string _tab = "marks";
+    private int _resultPage = 1;
+    private const int ResultPageSize = 15;
+    private int _resultTotalPages => Math.Max(1, (int)Math.Ceiling(_results.Count / (double)ResultPageSize));
+    private IEnumerable<ExamResultEntryDto> _pagedResults => _results.Skip((_resultPage - 1) * ResultPageSize).Take(ResultPageSize);
+    private List<ExamDto> _exams = new();
+    private List<ExamCommitteeDto> _committees = new();
+    private List<ExamScheduleDto> _schedules = new();
+    private List<ExamResultEntryDto> _results = new();
+    private List<CourseSectionDto> _sections = new();
+    private List<StudentListDto> _students = new();
+    private List<AcademicTermDto> _terms = new();
+    private List<AcademicStaffDto> _staff = new();
+    private List<RoomDto> _rooms = new();
+    private ExamAnalyticsDto _analytics = new();
+
+    private ExamResultEntryDto _markEntry = new() { ResultStatus = "Pending" };
+    private ExamDto _newExam = new() { ExamType = "Final", MaxMark = 100 };
+    private ExamCommitteeDto _newCommittee = new();
+    private ExamScheduleDto _newSchedule = new();
+    private ExamDto? _publishTarget;
+    private ExamDto? _deleteExamTarget;
+    private ExamCommitteeDto? _deleteCommitteeTarget;
+    private ExamScheduleDto? _deleteScheduleTarget;
+    private int? _selectedExamId;
+    private string? _studentCodeSearch;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _sections = await AcademicService.GetSectionsAsync();
+        _terms = await AcademicService.GetTermsAsync();
+        _staff = await AcademicService.GetAcademicStaffAsync();
+        _rooms = await AcademicService.GetRoomsAsync();
+        _students = (await StudentService.GetStudentsAsync(new StudentFilterQuery { Page = 1, PageSize = 500 })).Items.ToList();
+        if (_terms.Count > 0) _newCommittee.TermId = _terms[0].TermId;
+        await LoadAllAsync();
+    }
+
+    private async Task LoadAllAsync()
+    {
+        _exams = await ExamService.GetExamsAsync();
+        _committees = await ExamService.GetCommitteesAsync();
+        _schedules = await ExamService.GetSchedulesAsync();
+        await LoadResultsAsync();
+    }
+
+    private async Task LoadResultsAsync()
+    {
+        _results = await ExamService.GetResultsAsync(_selectedExamId, _studentCodeSearch);
+        _analytics = await ExamService.GetExamAnalyticsAsync(_selectedExamId);
+        _resultPage = 1;
+    }
+
+    private async Task SaveMarkAsync()
+    {
+        var val = await ResultValidator.ValidateAsync(_markEntry);
+        if (!val.IsValid)
+        {
+            ToastSvc.ShowError(val.Errors[0].ErrorMessage);
+            return;
+        }
+        try
+        {
+            var auth = await AuthProvider.GetAuthenticationStateAsync();
+            var actor = auth.User.FindFirst("FullName")?.Value ?? auth.User.Identity?.Name;
+            await ExamService.SaveStudentResultAsync(_markEntry, null, actor);
+            ToastSvc.ShowSuccess("تم رصد الدرجة وحساب التقدير.");
+            await LoadResultsAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+    }
+
+    private async Task SaveExamAsync()
+    {
+        if (_newExam.SectionId == 0) { ToastSvc.ShowError("يرجى اختيار الشعبة الدراسية."); return; }
+        await ExamService.SaveExamAsync(_newExam);
+        ToastSvc.ShowSuccess(_newExam.ExamId == 0 ? "تم إنشاء الامتحان." : "تم تحديث بيانات الامتحان.");
+        ResetExamForm();
+        await LoadAllAsync();
+    }
+
+    private void EditExam(ExamDto ex) => _newExam = new ExamDto
+    {
+        ExamId = ex.ExamId, SectionId = ex.SectionId, CommitteeId = ex.CommitteeId,
+        ExamType = ex.ExamType, MaxMark = ex.MaxMark, ExamDate = ex.ExamDate
+    };
+    private void ResetExamForm() => _newExam = new() { ExamType = "Final", MaxMark = 100 };
+
+    private async Task ConfirmPublishAsync()
+    {
+        if (_publishTarget is null) return;
+        var auth = await AuthProvider.GetAuthenticationStateAsync();
+        var actor = auth.User.FindFirst("FullName")?.Value ?? auth.User.Identity?.Name;
+        var next = !_publishTarget.IsPublished;
+        await ExamService.PublishExamAsync(_publishTarget.ExamId, next, null, actor);
+        _publishTarget = null;
+        ToastSvc.ShowInfo(next ? "تم اعتماد ونشر النتيجة رسمياً." : "تم إلغاء نشر النتيجة.");
+        await LoadAllAsync();
+    }
+
+    private async Task ConfirmDeleteExamAsync()
+    {
+        if (_deleteExamTarget is null) return;
+        try { await ExamService.DeleteExamAsync(_deleteExamTarget.ExamId); ToastSvc.ShowSuccess("تم حذف الامتحان."); await LoadAllAsync(); }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _deleteExamTarget = null; }
+    }
+
+    private async Task SaveCommitteeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newCommittee.CommitteeName)) return;
+        await ExamService.SaveCommitteeAsync(_newCommittee);
+        ToastSvc.ShowSuccess(_newCommittee.CommitteeId == 0 ? "تمت إضافة اللجنة." : "تم تحديث اللجنة.");
+        ResetCommitteeForm();
+        await LoadAllAsync();
+    }
+    private void EditCommittee(ExamCommitteeDto c) => _newCommittee = new ExamCommitteeDto
+    {
+        CommitteeId = c.CommitteeId, TermId = c.TermId, CommitteeName = c.CommitteeName,
+        HeadStaffId = c.HeadStaffId, Location = c.Location, Notes = c.Notes
+    };
+    private void ResetCommitteeForm() => _newCommittee = new() { TermId = _terms.FirstOrDefault()?.TermId ?? 0 };
+
+    private async Task ConfirmDeleteCommitteeAsync()
+    {
+        if (_deleteCommitteeTarget is null) return;
+        try { await ExamService.DeleteCommitteeAsync(_deleteCommitteeTarget.CommitteeId); ToastSvc.ShowSuccess("تم حذف اللجنة."); await LoadAllAsync(); }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _deleteCommitteeTarget = null; }
+    }
+
+    private async Task SaveScheduleAsync()
+    {
+        if (_newSchedule.ExamId == 0) return;
+        await ExamService.SaveScheduleAsync(_newSchedule);
+        ToastSvc.ShowSuccess(_newSchedule.ScheduleId == 0 ? "تمت إضافة الموعد." : "تم تحديث الموعد.");
+        ResetScheduleForm();
+        await LoadAllAsync();
+    }
+    private void EditSchedule(ExamScheduleDto s) => _newSchedule = new ExamScheduleDto
+    {
+        ScheduleId = s.ScheduleId, ExamId = s.ExamId, RoomId = s.RoomId, ExamDate = s.ExamDate,
+        StartTime = s.StartTime, EndTime = s.EndTime, InvigilatorName = s.InvigilatorName
+    };
+    private void ResetScheduleForm() => _newSchedule = new();
+
+    private async Task ConfirmDeleteScheduleAsync()
+    {
+        if (_deleteScheduleTarget is null) return;
+        await ExamService.DeleteScheduleAsync(_deleteScheduleTarget.ScheduleId);
+        _deleteScheduleTarget = null;
+        ToastSvc.ShowSuccess("تم حذف موعد الامتحان.");
+        await LoadAllAsync();
+    }
+}

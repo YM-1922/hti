@@ -1,0 +1,156 @@
+@page "/Account/Login"
+@layout EmptyLayout
+@inject AppUiState UiState
+
+<PageTitle>تسجيل الدخول | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<div class="min-vh-100 d-flex align-items-center justify-content-center p-3 p-md-4"
+     style="background: linear-gradient(135deg, #0C233F 0%, #12345A 55%, #1D4ED8 100%);"
+     dir="@UiState.Direction">
+
+    <div class="hti-card overflow-hidden border-0 shadow-lg" style="max-width: 960px; width: 100%; border-radius: 20px;">
+        <div class="row g-0">
+            <!-- Brand Panel -->
+            <div class="col-lg-5 d-none d-lg-flex flex-column justify-content-between p-4 p-xl-5 text-white"
+                 style="background: linear-gradient(160deg, #12345A 0%, #0C233F 100%);">
+                <div>
+                    <InstituteLogo Size="68" ShowTitle="true" ShowEnglishTitle="true" TitleFontSize="1.05rem" />
+                    <hr class="border-white border-opacity-25 my-4" />
+                    <h5 class="fw-bold mb-2">نظام الإدارة المؤسسي المتكامل</h5>
+                    <p class="small text-white-50 mb-4" style="line-height: 1.8;">
+                        منصة موحدة لإدارة شؤون الطلاب، الشؤون الأكاديمية، الامتحانات والكنترول، الشؤون المالية، المكتبة، المعامل، وكافة الإدارات التشغيلية.
+                    </p>
+                </div>
+
+                <div class="d-flex flex-column gap-2 small">
+                    <div class="d-flex align-items-center gap-2 text-info">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <span>تشفير كامل وصلاحيات مبنية على الأدوار (RBAC)</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 text-info">
+                        <i class="bi bi-database-fill-check"></i>
+                        <span>تكامل مباشر مع SQL Server وتقارير Excel / PDF</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 text-info">
+                        <i class="bi bi-broadcast"></i>
+                        <span>إشعارات فورية وسجل تدقيق شامل للعمليات</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Login Form Panel -->
+            <div class="col-lg-7 p-4 p-md-5">
+                <div class="d-lg-none mb-4">
+                    <InstituteLogo Size="56" LightBackground="true" ShowTitle="true" ShowEnglishTitle="true" TitleFontSize="0.95rem" />
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h4 class="fw-bold mb-1">تسجيل الدخول إلى النظام</h4>
+                        <p class="text-muted small mb-0">أدخل بيانات حسابك المؤسسي للمتابعة</p>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary">HTI Portal</span>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_error))
+                {
+                    <div class="alert alert-danger d-flex align-items-center gap-2 py-2 small rounded-3">
+                        <i class="bi bi-exclamation-octagon-fill"></i>
+                        <span>بيانات الدخول غير صحيحة أو أن الحساب موقوف مؤقتاً.</span>
+                    </div>
+                }
+
+                @if (_showResetInfo)
+                {
+                    <div class="alert alert-info py-2 small rounded-3">
+                        <i class="bi bi-info-circle-fill me-1"></i>
+                        لاستعادة أو تغيير كلمة المرور، يُرجى التواصل مع إدارة تكنولوجيا المعلومات (IT) أو مدير النظام لتحديث كلمة المرور بأمان.
+                    </div>
+                }
+
+                <form method="post" action="/auth/login">
+                    <input type="hidden" name="returnUrl" value="@_returnUrl" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">البريد الإلكتروني أو اسم المستخدم</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-person-fill text-primary"></i></span>
+                            <input type="text" name="email" class="form-control" @bind="_email"
+                                   placeholder="admin@hti.edu.eg" required autocomplete="username" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">كلمة المرور</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-lock-fill text-primary"></i></span>
+                            <input type="@(_showPassword ? "text" : "password")" name="password" class="form-control"
+                                   @bind="_password" placeholder="••••••••" required autocomplete="current-password" />
+                            <button type="button" class="btn btn-outline-secondary" @onclick="() => _showPassword = !_showPassword"
+                                    title="إظهار / إخفاء كلمة المرور">
+                                <i class="bi @(_showPassword ? "bi-eye-slash-fill" : "bi-eye-fill")"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="rememberMe" value="true" id="rememberCheck" />
+                            <label class="form-check-label small" for="rememberCheck">تذكر تسجيل الدخول</label>
+                        </div>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none"
+                                @onclick="() => _showResetInfo = !_showResetInfo">
+                            نسيت كلمة المرور؟
+                        </button>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm">
+                        <i class="bi bi-box-arrow-in-left me-1"></i> دخول إلى بوابة المعهد
+                    </button>
+                </form>
+
+                <div class="mt-4 pt-3 border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary w-100 d-flex justify-content-between align-items-center"
+                            @onclick="() => _showDemoHint = !_showDemoHint">
+                        <span><i class="bi bi-key me-1"></i> حسابات الاختبار الجاهزة لجميع الأدوار</span>
+                        <i class="bi @(_showDemoHint ? "bi-chevron-up" : "bi-chevron-down")"></i>
+                    </button>
+                    @if (_showDemoHint)
+                    {
+                        <div class="p-3 mt-2 rounded-3 bg-light border small">
+                            <div class="mb-2">كلمة المرور الموحدة للاختبار: <code class="fw-bold">Hti@2026!</code></div>
+                            <div class="row g-1" style="font-size:0.78rem;">
+                                <div class="col-sm-6"><code>admin@hti.edu.eg</code> — SuperAdmin</div>
+                                <div class="col-sm-6"><code>dean@hti.edu.eg</code> — عميد المعهد</div>
+                                <div class="col-sm-6"><code>studentaffairs@hti.edu.eg</code> — شؤون الطلاب</div>
+                                <div class="col-sm-6"><code>finance@hti.edu.eg</code> — الشؤون المالية</div>
+                                <div class="col-sm-6"><code>control@hti.edu.eg</code> — الكنترول</div>
+                                <div class="col-sm-6"><code>academic@hti.edu.eg</code> — هيئة التدريس</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")] public string? ErrorQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrlQuery { get; set; }
+
+    private string? _error;
+    private string _returnUrl = "/";
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private bool _showPassword;
+    private bool _showResetInfo;
+    private bool _showDemoHint;
+
+    protected override void OnInitialized()
+    {
+        _error = ErrorQuery;
+        if (!string.IsNullOrWhiteSpace(ReturnUrlQuery))
+            _returnUrl = ReturnUrlQuery;
+    }
+}

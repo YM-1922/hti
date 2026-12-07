@@ -1,0 +1,35 @@
+@if (IsOpen)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(12, 35, 63, 0.58); z-index: 1070;">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold text-danger">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>@Title
+                    </h6>
+                    <button type="button" class="btn-close" @onclick="OnCancel"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">@Message</p>
+                </div>
+                <div class="modal-footer border-top">
+                    <button class="btn btn-outline-secondary btn-sm" @onclick="OnCancel">إلغاء</button>
+                    <button class="btn btn-danger btn-sm" disabled="@IsBusy" @onclick="OnConfirm">
+                        @if (IsBusy) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                        @ConfirmText
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string Title { get; set; } = "تأكيد الإجراء";
+    [Parameter] public string Message { get; set; } = "هل أنت متأكد من المتابعة؟";
+    [Parameter] public string ConfirmText { get; set; } = "تأكيد";
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

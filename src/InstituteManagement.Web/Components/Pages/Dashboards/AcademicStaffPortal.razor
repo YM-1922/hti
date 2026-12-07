@@ -1,0 +1,144 @@
+@page "/academic-staff"
+@attribute [Authorize(Policy = AppPolicies.AcademicStaffAccess)]
+@inject IAcademicService AcademicService
+@inject ToastService ToastSvc
+
+<PageTitle>بوابة أعضاء هيئة التدريس | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+
+<PageHeader Title="بوابة أعضاء هيئة التدريس"
+            Description="متابعة الشعب الدراسية، الجداول، تسجيل الحضور اليومي، والتدريب الميداني"
+            Icon="bi-person-workspace"
+            Breadcrumbs="@(new() { new("أعضاء هيئة التدريس") })">
+    <Actions>
+        <a href="/api/export/attendance/excel?sectionId=@_selectedSectionId" target="_blank" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i> الحضور Excel
+        </a>
+        <a href="/api/export/attendance/pdf?sectionId=@_selectedSectionId" target="_blank" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-file-earmark-pdf me-1"></i> الحضور PDF
+        </a>
+    </Actions>
+</PageHeader>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><StatCard Title="الشعب الدراسية" Value="@_sections.Count.ToString()" Icon="bi-collection-fill" /></div>
+    <div class="col-md-4"><StatCard Title="الحصص المجدولة" Value="@_timetables.Count.ToString()" Icon="bi-calendar-week" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-md-4"><StatCard Title="التدريبات الميدانية" Value="@_trainings.Count.ToString()" Icon="bi-briefcase-fill" IconBgClass="bg-success-subtle text-success" /></div>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><button class="nav-link @(_tab == "attendance" ? "active" : "")" @onclick='() => _tab = "attendance"'>الحضور والغياب اليومي</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "timetable" ? "active" : "")" @onclick='() => _tab = "timetable"'>الجدول الدراسي (@_timetables.Count)</button></li>
+    <li class="nav-item"><button class="nav-link @(_tab == "training" ? "active" : "")" @onclick='() => _tab = "training"'>التدريب الميداني (@_trainings.Count)</button></li>
+</ul>
+
+@if (_tab == "attendance")
+{
+    <FilterPanel>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">الشعبة الدراسية</label>
+            <select class="form-select form-select-sm" @bind="_selectedSectionId">
+                <option value="">اختر الشعبة...</option>
+                @foreach (var s in _sections) { <option value="@s.SectionId">@s.CourseName (@s.SectionNumber) - @s.StaffName</option> }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">التاريخ</label>
+            <input type="date" class="form-control form-control-sm" @bind="_attendanceDate" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">ملاحظة</label>
+            <input class="form-control form-control-sm" placeholder="ملاحظة اختيارية..." @bind="_attendanceNotes" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small d-none d-md-block mb-1">&nbsp;</label>
+            <button class="btn btn-primary btn-sm w-100" @onclick="LoadSectionEnrollmentsAsync">عرض الطلاب</button>
+        </div>
+    </FilterPanel>
+
+    @if (_enrollments.Count > 0)
+    {
+        <div class="mb-4">
+            <DataTable TItem="EnrollmentDto" Items="_enrollments" EmptyTitle="لا يوجد طلاب مسجلون بهذه الشعبة">
+                <Toolbar><h6 class="fw-bold mb-0">تسجيل الحضور والغياب ليوم @_attendanceDate.ToString("yyyy-MM-dd")</h6></Toolbar>
+                <HeaderTemplate><th>الكود</th><th>اسم الطالب</th><th>حالة الحضور</th></HeaderTemplate>
+                <RowTemplate Context="e">
+                    <td class="fw-bold">@e.StudentCode</td>
+                    <td class="fw-semibold">@e.StudentName</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-success" @onclick='() => MarkAttendanceAsync(e.EnrollmentId, "Present")'>حاضر</button>
+                            <button class="btn btn-outline-danger" @onclick='() => MarkAttendanceAsync(e.EnrollmentId, "Absent")'>غائب</button>
+                            <button class="btn btn-outline-warning" @onclick='() => MarkAttendanceAsync(e.EnrollmentId, "Late")'>متأخر</button>
+                            <button class="btn btn-outline-info" @onclick='() => MarkAttendanceAsync(e.EnrollmentId, "Excused")'>بعذر</button>
+                        </div>
+                    </td>
+                </RowTemplate>
+            </DataTable>
+        </div>
+    }
+
+    <DataTable TItem="AttendanceRecordDto" Items="_attendanceLogs.Take(50)" EmptyTitle="لا توجد سجلات حضور مسجلة">
+        <Toolbar><h6 class="fw-bold mb-0">سجل الحضور المسجل</h6></Toolbar>
+        <HeaderTemplate><th>التاريخ</th><th>الكود</th><th>الطالب</th><th>المقرر</th><th>الحالة</th><th>ملاحظات</th></HeaderTemplate>
+        <RowTemplate Context="a">
+            <td>@a.AttendanceDate.ToString("yyyy-MM-dd")</td><td>@a.StudentCode</td><td>@a.StudentName</td><td>@a.CourseName</td>
+            <td><span class="badge @(a.AttendanceStatus == "Present" ? "bg-success-subtle text-success" : a.AttendanceStatus == "Excused" ? "bg-info-subtle text-info" : a.AttendanceStatus == "Late" ? "bg-warning-subtle text-warning" : "bg-danger-subtle text-danger")">@a.AttendanceStatus</span></td>
+            <td>@(a.Notes ?? "-")</td>
+        </RowTemplate>
+    </DataTable>
+}
+else if (_tab == "timetable")
+{
+    <DataTable TItem="TimetableDto" Items="_timetables" EmptyTitle="لا توجد حصص مجدولة حالياً">
+        <HeaderTemplate><th>اليوم</th><th>المقرر / الشعبة</th><th>المحاضر</th><th>القاعة</th><th>من</th><th>إلى</th></HeaderTemplate>
+        <RowTemplate Context="t">
+            <td class="fw-semibold">@t.DayOfWeek</td><td>@t.CourseName</td><td>@t.InstructorName</td><td>@(t.RoomNumber ?? "-")</td>
+            <td>@t.StartTime.ToString("HH:mm")</td><td>@t.EndTime.ToString("HH:mm")</td>
+        </RowTemplate>
+    </DataTable>
+}
+else
+{
+    <DataTable TItem="TrainingDto" Items="_trainings" EmptyTitle="لا توجد تدريبات ميدانية مسجلة">
+        <HeaderTemplate><th>الطالب</th><th>القسم</th><th>التدريب</th><th>الجهة</th><th>المشرف</th><th>من - إلى</th><th>الحالة</th></HeaderTemplate>
+        <RowTemplate Context="tr">
+            <td class="fw-semibold">@tr.StudentName</td><td>@tr.DeptName</td><td>@tr.TrainingName</td>
+            <td>@(tr.TrainingProvider ?? "-")</td><td>@(tr.SupervisorName ?? "-")</td>
+            <td>@(tr.StartDate?.ToString("yyyy-MM-dd") ?? "-") إلى @(tr.EndDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+            <td><span class="badge bg-info-subtle text-info">@tr.TrainingStatus</span></td>
+        </RowTemplate>
+    </DataTable>
+}
+
+@code {
+    private string _tab = "attendance";
+    private List<CourseSectionDto> _sections = new();
+    private List<TimetableDto> _timetables = new();
+    private List<TrainingDto> _trainings = new();
+    private List<EnrollmentDto> _enrollments = new();
+    private List<AttendanceRecordDto> _attendanceLogs = new();
+    private int? _selectedSectionId;
+    private DateOnly _attendanceDate = DateOnly.FromDateTime(DateTime.Today);
+    private string? _attendanceNotes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _sections = await AcademicService.GetSectionsAsync();
+        _timetables = await AcademicService.GetTimetablesAsync();
+        _trainings = await AcademicService.GetTrainingsAsync();
+        _attendanceLogs = await AcademicService.GetAttendanceAsync();
+    }
+
+    private async Task LoadSectionEnrollmentsAsync()
+    {
+        _enrollments = await AcademicService.GetEnrollmentsAsync(_selectedSectionId);
+        _attendanceLogs = await AcademicService.GetAttendanceAsync(_selectedSectionId, _attendanceDate);
+    }
+
+    private async Task MarkAttendanceAsync(int enrollmentId, string status)
+    {
+        await AcademicService.SaveAttendanceAsync(enrollmentId, _attendanceDate, status, _attendanceNotes);
+        ToastSvc.ShowSuccess($"تم تسجيل الحضور ({status}).");
+        _attendanceLogs = await AcademicService.GetAttendanceAsync(_selectedSectionId, _attendanceDate);
+    }
+}

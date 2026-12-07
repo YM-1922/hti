@@ -1,0 +1,25 @@
+@if (Items is not null && Items.Count > 0)
+{
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb mb-0 small">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none"><i class="bi bi-house-door"></i> الرئيسية</a></li>
+            @for (int i = 0; i < Items.Count; i++)
+            {
+                var item = Items[i];
+                if (i == Items.Count - 1 || string.IsNullOrWhiteSpace(item.Href))
+                {
+                    <li class="breadcrumb-item active" aria-current="page">@item.Label</li>
+                }
+                else
+                {
+                    <li class="breadcrumb-item"><a href="@item.Href" class="text-decoration-none">@item.Label</a></li>
+                }
+            }
+        </ol>
+    </nav>
+}
+
+@code {
+    [Parameter] public List<BreadcrumbItem> Items { get; set; } = new();
+    public record BreadcrumbItem(string Label, string? Href = null);
+}
