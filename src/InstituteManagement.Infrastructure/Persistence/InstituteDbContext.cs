@@ -51,6 +51,10 @@ public class InstituteDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<StudentFee> StudentFees => Set<StudentFee>();
     public DbSet<StudentPayment> StudentPayments => Set<StudentPayment>();
     public DbSet<StudentDocument> StudentDocuments => Set<StudentDocument>();
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+    public DbSet<InstituteExpense> InstituteExpenses => Set<InstituteExpense>();
+    public DbSet<GradeImportBatch> GradeImportBatches => Set<GradeImportBatch>();
+    public DbSet<GradeImportBatchRow> GradeImportBatchRows => Set<GradeImportBatchRow>();
 
     // 6. Library & Borrowing
     public DbSet<Library> Libraries => Set<Library>();
@@ -79,6 +83,12 @@ public class InstituteDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SystemNotification> SystemNotifications => Set<SystemNotification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<PublicFacultyProfile> PublicFacultyProfiles => Set<PublicFacultyProfile>();
+    public DbSet<PublicContactMessage> PublicContactMessages => Set<PublicContactMessage>();
+    public DbSet<ManagedFile> ManagedFiles => Set<ManagedFile>();
+    public DbSet<ManagedFileVersion> ManagedFileVersions => Set<ManagedFileVersion>();
+    public DbSet<OtherRevenueCategory> OtherRevenueCategories => Set<OtherRevenueCategory>();
+    public DbSet<OtherRevenueTransaction> OtherRevenueTransactions => Set<OtherRevenueTransaction>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

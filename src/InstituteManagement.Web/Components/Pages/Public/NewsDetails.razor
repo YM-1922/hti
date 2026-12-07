@@ -1,0 +1,16 @@
+@page "/news/{Id:int}"
+@layout PublicLayout
+@inject PublicSiteService Site
+
+<PageTitle>@(_item?.Title ?? "تفاصيل الخبر") | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+<section class="public-page-hero"><div class="public-container"><div><h1>الأخبار والإعلانات</h1><p>تفاصيل المواد المنشورة للجمهور.</p></div><i class="bi bi-newspaper fs-1 opacity-50"></i></div></section>
+<section class="public-page-body"><div class="public-container" style="max-width:900px">
+    @if (_item is null) { <div class="public-empty">لم يتم العثور على خبر منشور بهذا العنوان.</div> }
+    else { <article class="public-card"><div class="public-news-date">@_item.PublishedAt.ToLocalTime().ToString("yyyy/MM/dd") · @_item.Category</div><h1 class="public-page-title">@_item.Title</h1>@if (_item.EventDate is not null) { <p class="text-muted mt-3">موعد الفعالية: @_item.EventDate.Value.ToString("yyyy/MM/dd")</p> }<p class="public-copy mt-4">@_item.Content</p></article> }
+    <a class="public-link d-inline-block mt-4" href="/news"><i class="bi bi-arrow-right"></i> العودة إلى الأخبار</a>
+</div></section>
+@code {
+    [Parameter] public int Id { get; set; }
+    private PublicNews? _item;
+    protected override async Task OnParametersSetAsync() { try { _item = await Site.GetPublishedNewsByIdAsync(Id); } catch { _item = null; } }
+}

@@ -511,48 +511,88 @@ public class StudentService : IStudentService
 
     public async Task<int> ImportStudentsFromExcelAsync(Stream excelStream, CancellationToken ct = default)
     {
+        var preview = await PreviewStudentsFromExcelAsync(excelStream, ct);
+        return await CommitStudentImportAsync(preview.Rows, ct: ct);
+    }
+
+    public async Task<StudentImportPreviewDto> PreviewStudentsFromExcelAsync(Stream excelStream, CancellationToken ct = default)
+    {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        var defaultDept = await db.Departments.Where(d => !d.IsDeleted).OrderBy(d => d.DeptId).FirstOrDefaultAsync(ct)
-            ?? throw new InvalidOperationException("لا توجد أقسام علمية مسجلة للاستيراد إليها.");
-
-        var depts = await db.Departments.Where(d => !d.IsDeleted).ToListAsync(ct);
+        var departments = await db.Departments.AsNoTracking().Where(d => !d.IsDeleted).ToListAsync(ct);
+        var existing = await db.Students.AsNoTracking().Where(s => !s.IsDeleted)
+            .Select(s => new { s.StudentCode, s.NationalId }).ToListAsync(ct);
         using var workbook = new XLWorkbook(excelStream);
-        var sheet = workbook.Worksheets.First();
-        var imported = 0;
-
-        foreach (var row in sheet.RowsUsed().Skip(1))
+        var sheet = workbook.Worksheets.FirstOrDefault() ?? throw new InvalidOperationException("ملف Excel لا يحتوي على ورقة بيانات.");
+        var preview = new StudentImportPreviewDto();
+        var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenNationalIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in sheet.RowsUsed().Where(r => r.RowNumber() > 1))
         {
             var code = row.Cell(1).GetString().Trim();
             var name = row.Cell(2).GetString().Trim();
-            if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(name)) continue;
-            if (await db.Students.AnyAsync(s => s.StudentCode == code, ct)) continue;
-
-            var deptText = row.Cell(3).GetString().Trim();
-            var matchedDept = depts.FirstOrDefault(d => d.DeptName.Contains(deptText) || (d.DeptCode != null && d.DeptCode.Equals(deptText, StringComparison.OrdinalIgnoreCase)))
-                              ?? defaultDept;
-
-            var nationalId = row.Cell(4).GetString().Trim();
-            var phone = row.Cell(5).GetString().Trim();
-            byte year = byte.TryParse(row.Cell(6).GetString().Trim(), out var y) && y is >= 1 and <= 4 ? y : (byte)1;
-
-            db.Students.Add(new Student
+            if (string.IsNullOrWhiteSpace(code) && string.IsNullOrWhiteSpace(name)) continue;
+            var item = new StudentImportRowDto
             {
+                RowNumber = row.RowNumber(),
                 StudentCode = code,
                 Name = name,
-                DeptId = matchedDept.DeptId,
-                NationalId = string.IsNullOrWhiteSpace(nationalId) ? null : nationalId,
-                Phone = string.IsNullOrWhiteSpace(phone) ? null : phone,
-                AcademicYear = year,
-                StudyStage = year <= 2 ? "First Stage" : "Second Stage",
-                AdmissionDate = DateOnly.FromDateTime(DateTime.Today),
-                Status = "Active"
+                DepartmentReference = row.Cell(3).GetString().Trim(),
+                NationalId = NullIfEmpty(row.Cell(4).GetString()),
+                Phone = NullIfEmpty(row.Cell(5).GetString())
+            };
+            var yearText = row.Cell(6).GetString().Trim();
+            if (!byte.TryParse(yearText, out var year) || year is < 1 or > 4)
+                item.Error = "الفرقة مطلوبة ويجب أن تكون من الأولى إلى الرابعة (1–4).";
+            else item.AcademicYear = year;
+            if (string.IsNullOrWhiteSpace(item.StudentCode) || string.IsNullOrWhiteSpace(item.Name))
+                item.Error = "كود الطالب والاسم مطلوبان.";
+            var matchedDepartment = departments.FirstOrDefault(d =>
+                string.Equals(d.DeptCode, item.DepartmentReference, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(d.DeptName, item.DepartmentReference, StringComparison.OrdinalIgnoreCase));
+            if (matchedDepartment is null)
+                item.Error = string.IsNullOrWhiteSpace(item.DepartmentReference) ? "القسم العلمي مطلوب." : "القسم غير موجود؛ استخدم كود القسم أو اسمه المسجل.";
+            else item.DepartmentId = matchedDepartment.DeptId;
+            if (!string.IsNullOrWhiteSpace(item.NationalId) && (item.NationalId.Length != 14 || !item.NationalId.All(char.IsDigit)))
+                item.Error = "الرقم القومي يجب أن يتكون من 14 رقماً.";
+            var duplicateCode = !string.IsNullOrWhiteSpace(code) && (!seenCodes.Add(code) || existing.Any(s => string.Equals(s.StudentCode, code, StringComparison.OrdinalIgnoreCase)));
+            var duplicateNationalId = !string.IsNullOrWhiteSpace(item.NationalId) && (!seenNationalIds.Add(item.NationalId) || existing.Any(s => string.Equals(s.NationalId, item.NationalId, StringComparison.OrdinalIgnoreCase)));
+            if (duplicateCode || duplicateNationalId)
+            {
+                item.Status = "مكرر";
+                item.Error = duplicateCode ? "كود الطالب مسجل مسبقاً أو مكرر في الملف." : "الرقم القومي مسجل مسبقاً أو مكرر في الملف.";
+            }
+            else if (!string.IsNullOrWhiteSpace(item.Error)) item.Status = "غير صالح";
+            preview.Rows.Add(item);
+        }
+        if (preview.Rows.Count == 0) throw new InvalidOperationException("لم يتم العثور على صفوف بيانات بعد صف العناوين.");
+        return preview;
+    }
+
+    public async Task<int> CommitStudentImportAsync(IReadOnlyCollection<StudentImportRowDto> rows, string? actorUserId = null, string? actorName = null, CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var imported = 0;
+        foreach (var row in rows.Where(r => r.IsValid))
+        {
+            if (await db.Students.AnyAsync(s => !s.IsDeleted && (s.StudentCode == row.StudentCode || (row.NationalId != null && s.NationalId == row.NationalId)), ct))
+                throw new InvalidOperationException($"ظهر تعارض للسجل في صف Excel رقم {row.RowNumber}. أعد معاينة الملف.");
+            db.Students.Add(new Student
+            {
+                StudentCode = row.StudentCode.Trim(), Name = row.Name.Trim(), DeptId = row.DepartmentId!.Value,
+                NationalId = row.NationalId, Phone = row.Phone, AcademicYear = row.AcademicYear,
+                StudyStage = row.AcademicYear <= 2 ? "First Stage" : "Second Stage",
+                AdmissionDate = DateOnly.FromDateTime(DateTime.Today), Status = "Active"
             });
             imported++;
         }
-
-        if (imported > 0) await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        await _adminService.LogAuditAsync(actorUserId, actorName, "StudentExcelImport", "Student", null, $"Imported {imported} students after preview confirmation.", ct);
         return imported;
     }
+
+    private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
 public class AcademicService : IAcademicService
@@ -819,6 +859,14 @@ public class AcademicService : IAcademicService
             .ToListAsync(ct);
     }
 
+    public async Task<AcademicStaffDto?> GetAcademicStaffByUserIdAsync(string userId, CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.AcademicStaff.AsNoTracking().Where(s => s.UserId == userId && !s.IsDeleted)
+            .Select(s => new AcademicStaffDto { AcademicStaffId = s.AcademicStaffId, InstituteId = s.InstituteId, DeptId = s.DeptId, DeptName = s.Department!.DeptName, Name = s.Name, Email = s.Email, Phone = s.Phone, AcademicRank = s.AcademicRank, Specialization = s.Specialization })
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<int> SaveAcademicStaffAsync(AcademicStaffDto dto, CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -1020,6 +1068,35 @@ public class AcademicService : IAcademicService
             .ToListAsync(ct);
     }
 
+    public async Task SaveAttendanceForStaffAsync(int enrollmentId, DateOnly date, string status, string? notes, string userId, CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var enrollment = await db.StudentEnrollments.Include(e => e.CourseSection).ThenInclude(s => s!.AcademicStaff)
+            .FirstOrDefaultAsync(e => e.EnrollmentId == enrollmentId, ct);
+        if (enrollment?.CourseSection?.AcademicStaff?.UserId != userId)
+            throw new UnauthorizedAccessException("لا تملك صلاحية تسجيل الحضور لهذه الشعبة.");
+        var existing = await db.Attendances.FirstOrDefaultAsync(a => a.EnrollmentId == enrollmentId && a.AttendanceDate == date, ct);
+        if (existing is null) db.Attendances.Add(new Attendance { EnrollmentId = enrollmentId, AttendanceDate = date, AttendanceStatus = status, Notes = notes });
+        else { existing.AttendanceStatus = status; existing.Notes = notes; }
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<List<AttendanceRecordDto>> GetAttendanceForStaffAsync(string userId, int? sectionId = null, DateOnly? date = null, CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var staffId = await db.AcademicStaff.AsNoTracking().Where(s => s.UserId == userId && !s.IsDeleted)
+            .Select(s => (int?)s.AcademicStaffId).FirstOrDefaultAsync(ct);
+        if (!staffId.HasValue) throw new UnauthorizedAccessException("حساب عضو هيئة التدريس غير مرتبط بسجل أكاديمي.");
+        var sections = db.CourseSections.AsNoTracking().Where(s => s.AcademicStaffId == staffId.Value);
+        if (sectionId.HasValue) sections = sections.Where(s => s.SectionId == sectionId.Value);
+        var sectionIds = await sections.Select(s => s.SectionId).ToListAsync(ct);
+        if (sectionId.HasValue && sectionIds.Count == 0) throw new UnauthorizedAccessException("لا تملك صلاحية عرض هذه الشعبة.");
+        var result = new List<AttendanceRecordDto>();
+        foreach (var id in sectionIds)
+            result.AddRange(await GetAttendanceAsync(id, date, ct));
+        return result;
+    }
+
     public async Task SaveAttendanceAsync(int enrollmentId, DateOnly date, string status, string? notes, CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -1044,7 +1121,7 @@ public class AcademicService : IAcademicService
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<List<TimetableDto>> GetTimetablesAsync(int? sectionId = null, CancellationToken ct = default)
+    public async Task<List<TimetableDto>> GetTimetablesAsync(int? sectionId = null, CancellationToken ct = default, int? staffId = null)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var q = db.Timetables.AsNoTracking()
@@ -1054,6 +1131,7 @@ public class AcademicService : IAcademicService
             .AsQueryable();
 
         if (sectionId.HasValue) q = q.Where(t => t.SectionId == sectionId.Value);
+        if (staffId.HasValue) q = q.Where(t => t.CourseSection!.AcademicStaffId == staffId.Value);
 
         return await q.OrderBy(t => t.DayOfWeek).ThenBy(t => t.StartTime)
             .Select(t => new TimetableDto
@@ -1102,10 +1180,12 @@ public class AcademicService : IAcademicService
         }
     }
 
-    public async Task<List<TrainingDto>> GetTrainingsAsync(CancellationToken ct = default)
+    public async Task<List<TrainingDto>> GetTrainingsAsync(CancellationToken ct = default, int? supervisorId = null)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        return await db.Trainings.AsNoTracking()
+        var q = db.Trainings.AsNoTracking().AsQueryable();
+        if (supervisorId.HasValue) q = q.Where(t => t.SupervisorId == supervisorId.Value);
+        return await q
             .Include(t => t.Student)
             .Include(t => t.Department)
             .Include(t => t.Supervisor)

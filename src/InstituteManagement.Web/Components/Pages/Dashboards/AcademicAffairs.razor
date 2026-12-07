@@ -13,10 +13,10 @@
             Breadcrumbs="@(new() { new("الشؤون الأكاديمية") })" />
 
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><StatCard Title="الأقسام العلمية" Value="@_departments.Count.ToString()" Icon="bi-diagram-3-fill" /></div>
-    <div class="col-6 col-md-3"><StatCard Title="المقررات الدراسية" Value="@_courses.Count.ToString()" Icon="bi-journal-bookmark-fill" IconBgClass="bg-info-subtle text-info" /></div>
-    <div class="col-6 col-md-3"><StatCard Title="أعضاء هيئة التدريس" Value="@_staff.Count.ToString()" Icon="bi-person-workspace" IconBgClass="bg-success-subtle text-success" /></div>
-    <div class="col-6 col-md-3"><StatCard Title="الشعب المفتوحة" Value="@_sections.Count.ToString()" Icon="bi-collection-fill" IconBgClass="bg-warning-subtle text-warning" /></div>
+    <div class="col-6 col-md-3"><button type="button" class="dashboard-stat-action" @onclick='() => _tab = "depts"'><StatCard Title="الأقسام العلمية" Value="@_departments.Count.ToString()" Icon="bi-diagram-3-fill" /></button></div>
+    <div class="col-6 col-md-3"><button type="button" class="dashboard-stat-action" @onclick='() => _tab = "courses"'><StatCard Title="المقررات الدراسية" Value="@_courses.Count.ToString()" Icon="bi-journal-bookmark-fill" IconBgClass="bg-info-subtle text-info" /></button></div>
+    <div class="col-6 col-md-3"><button type="button" class="dashboard-stat-action" @onclick='() => _tab = "staff"'><StatCard Title="أعضاء هيئة التدريس" Value="@_staff.Count.ToString()" Icon="bi-person-workspace" IconBgClass="bg-success-subtle text-success" /></button></div>
+    <div class="col-6 col-md-3"><button type="button" class="dashboard-stat-action" @onclick='() => _tab = "sections"'><StatCard Title="الشعب المفتوحة" Value="@_sections.Count.ToString()" Icon="bi-collection-fill" IconBgClass="bg-warning-subtle text-warning" /></button></div>
 </div>
 
 <ul class="nav nav-pills mb-3 flex-wrap gap-1">

@@ -1,0 +1,12 @@
+@page "/admin/backups"
+@attribute [Authorize(Policy = AppPolicies.SuperAdminOnly)]
+
+<PageTitle>النسخ الاحتياطي والاستعادة</PageTitle>
+<PageHeader Title="النسخ الاحتياطي والاستعادة" Description="إرشادات تشغيل النسخ من لوحة MonsterASP." Icon="bi-cloud-check" Breadcrumbs="@(new() { new("الإدارة"), new("النسخ الاحتياطي") })" />
+
+<div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-2"></i>هذه الصفحة لا تنفّذ نسخة احتياطية بنفسها ولا تعرض تاريخ آخر نسخة. يجب التحقق من نجاح النسخ من لوحة الاستضافة قبل أي ترحيل لقاعدة البيانات.</div>
+<div class="row g-3">
+    <div class="col-lg-6"><section class="hti-card p-4 h-100"><h2 class="h5 fw-bold">نسخة قاعدة بيانات MSSQL</h2><ol><li>افتح لوحة MonsterASP ثم قاعدة البيانات المطلوبة.</li><li>من <strong>Backups</strong> أنشئ ملف BAK ونزّله إلى مكان محفوظ.</li><li>تحقق من تاريخ الملف وحجمه قبل بدء أي تحديث لقاعدة البيانات.</li></ol><p class="small text-muted">النسخ اليومية لقواعد البيانات تختلف حسب الباقة؛ لا تعتمد عليها دون مراجعة حالة الخطة في لوحة الحساب.</p><a href="https://help.monsterasp.net/databases/mssql/backup" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">تعليمات النسخ لدى الاستضافة <i class="bi bi-box-arrow-up-right ms-1"></i></a></section></div>
+    <div class="col-lg-6"><section class="hti-card p-4 h-100"><h2 class="h5 fw-bold">الاستعادة</h2><p>الاستعادة تستبدل محتوى قاعدة البيانات الحالية. قبل تنفيذها، تأكد من قاعدة البيانات والنسخة المطلوبة، واحتفظ بنسخة من الحالة الحالية.</p><ol><li>استخدم خيار Restore في لوحة قاعدة البيانات واختر ملف BAK الصحيح.</li><li>تحقق بعد الاستعادة من حالة الجداول ثم شغّل ترحيلات التطبيق المراجعة فقط عند الحاجة.</li></ol><a href="https://help.monsterasp.net/databases/mssql/restore" target="_blank" rel="noopener noreferrer" class="btn btn-outline-danger btn-sm">تعليمات الاستعادة لدى الاستضافة <i class="bi bi-box-arrow-up-right ms-1"></i></a></section></div>
+    <div class="col-12"><section class="hti-card p-4"><h2 class="h5 fw-bold">نسخ ملفات الموقع</h2><p class="mb-2">توضح وثائق الاستضافة وجود نسخ يومية للموقع لمدة 14 يوماً. استعادة الملفات تتم عبر طلب دعم، ويجب التأكد من تضمين مسارات التخزين الخاص ومفاتيح Data Protection خارج مجلد الموقع العام.</p><a href="https://help.monsterasp.net/websites/manage/backups" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">سياسة نسخ ملفات الموقع <i class="bi bi-box-arrow-up-right ms-1"></i></a></section></div>
+</div>

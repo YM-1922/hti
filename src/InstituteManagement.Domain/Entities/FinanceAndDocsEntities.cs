@@ -50,3 +50,65 @@ public class StudentDocument
 
     public Student? Student { get; set; }
 }
+
+public class ExpenseCategory
+{
+    public int ExpenseCategoryId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+    public ICollection<InstituteExpense> Expenses { get; set; } = new List<InstituteExpense>();
+}
+
+public class InstituteExpense
+{
+    public int ExpenseId { get; set; }
+    public string TransactionNumber { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public int ExpenseCategoryId { get; set; }
+    public DateOnly ExpenseDate { get; set; }
+    public string PaymentMethod { get; set; } = "Cash";
+    public string? ResponsibleUserId { get; set; }
+    public string? Beneficiary { get; set; }
+    public string? AttachmentPath { get; set; }
+    public string? Notes { get; set; }
+    public string Status { get; set; } = "Paid";
+    public string? CreatedByUserId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public ExpenseCategory? Category { get; set; }
+}
+
+public class GradeImportBatch
+{
+    public int GradeImportBatchId { get; set; }
+    public int ExamId { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public string? UploadedByUserId { get; set; }
+    public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
+    public int TotalRows { get; set; }
+    public int SuccessfulRows { get; set; }
+    public int FailedRows { get; set; }
+    public int SkippedRows { get; set; }
+    public int UpdatedRows { get; set; }
+    public string Status { get; set; } = "Completed";
+    public ExamResult? Exam { get; set; }
+    public ICollection<GradeImportBatchRow> Rows { get; set; } = new List<GradeImportBatchRow>();
+}
+
+public class GradeImportBatchRow
+{
+    public int GradeImportBatchRowId { get; set; }
+    public int GradeImportBatchId { get; set; }
+    public int RowNumber { get; set; }
+    public string StudentCode { get; set; } = string.Empty;
+    public int? StudentId { get; set; }
+    public int? StudentResultId { get; set; }
+    public decimal? PracticalMark { get; set; }
+    public decimal? TheoreticalMark { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? ErrorDetails { get; set; }
+    public GradeImportBatch? Batch { get; set; }
+    public Student? Student { get; set; }
+    public StudentResult? StudentResult { get; set; }
+}

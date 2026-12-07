@@ -112,6 +112,7 @@ public class ExamCommittee
 public class ExamResult
 {
     public int ExamId { get; set; }
+    public string? ExamName { get; set; }
     public int SectionId { get; set; }
     public int? CommitteeId { get; set; }
     public DateOnly ExamDate { get; set; }
@@ -125,6 +126,7 @@ public class ExamResult
     public ExamCommittee? Committee { get; set; }
     public ICollection<StudentResult> StudentResults { get; set; } = new List<StudentResult>();
     public ICollection<ExamSchedule> Schedules { get; set; } = new List<ExamSchedule>();
+    public ICollection<GradeImportBatch> GradeImportBatches { get; set; } = new List<GradeImportBatch>();
 }
 
 public class ExamSchedule

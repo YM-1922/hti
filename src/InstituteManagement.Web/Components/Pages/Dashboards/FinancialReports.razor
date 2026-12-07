@@ -1,0 +1,50 @@
+@page "/financial-reports"
+@attribute [Authorize(Policy = AppPolicies.FinancialAffairsAccess)]
+@inject IFinanceService FinanceService
+@inject IAcademicService AcademicService
+@inject ToastService ToastSvc
+
+<PageTitle>التقرير المالي الموحد</PageTitle>
+<PageHeader Title="التقرير المالي الموحد" Description="تحصيلات الطلاب والإيرادات الأخرى والمصروفات والمبالغ المستحقة." Icon="bi-graph-up" Breadcrumbs="@(new() { new("الشؤون المالية", "/financial-affairs"), new("التقرير المالي") })">
+    <Actions><a class="btn btn-outline-primary btn-sm" href="/financial-affairs">تحصيلات الطلاب</a><a class="btn btn-outline-success btn-sm" href="/financial-revenue">الإيرادات الأخرى</a><a class="btn btn-outline-warning btn-sm" href="/financial-expenses">المصروفات</a><a class="btn btn-outline-secondary btn-sm" href="@CsvUrl">تصدير CSV</a></Actions>
+</PageHeader>
+
+<div class="hti-card p-3 mb-3"><div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label small">من تاريخ</label><input class="form-control" type="date" @bind="_request.FromDate" /></div>
+    <div class="col-md-3"><label class="form-label small">إلى تاريخ</label><input class="form-control" type="date" @bind="_request.ToDate" /></div>
+    <div class="col-md-3"><label class="form-label small">القسم</label><select class="form-select" @bind="_request.DepartmentId"><option value="">كل الأقسام</option>@foreach(var d in _departments){<option value="@d.DeptId">@d.DeptName</option>}</select></div>
+    <div class="col-md-2"><label class="form-label small">الفرقة</label><select class="form-select" @bind="_request.AcademicYear"><option value="">الكل</option><option value="1">الأولى</option><option value="2">الثانية</option><option value="3">الثالثة</option><option value="4">الرابعة</option></select></div>
+    <div class="col-md-1"><button class="btn btn-primary w-100" @onclick="LoadAsync" disabled="_loading">عرض</button></div>
+</div></div>
+
+@if (_report is not null)
+{
+    <div class="row g-3 mb-3">
+        <div class="col-md-3"><StatCard Title="تحصيل الطلاب" Value="@Money(_report.StudentRevenue)" Icon="bi-mortarboard" IconBgClass="bg-primary-subtle text-primary" /></div>
+        <div class="col-md-3"><StatCard Title="إيرادات أخرى" Value="@Money(_report.OtherRevenue)" Icon="bi-cash-stack" IconBgClass="bg-success-subtle text-success" /></div>
+        <div class="col-md-3"><StatCard Title="المصروفات" Value="@Money(_report.Expenses)" Icon="bi-wallet" IconBgClass="bg-warning-subtle text-warning" /></div>
+        <div class="col-md-3"><StatCard Title="صافي الرصيد" Value="@Money(_report.NetBalance)" Icon="bi-calculator" IconBgClass="bg-info-subtle text-info" /></div>
+    </div>
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><StatCard Title="مبالغ مستردة" Value="@Money(_report.RefundedStudentPayments)" Icon="bi-arrow-counterclockwise" /></div>
+        <div class="col-md-4"><StatCard Title="رسوم طلاب مستحقة" Value="@Money(_report.OutstandingStudentFees)" Icon="bi-hourglass-split" /></div>
+        <div class="col-md-4"><StatCard Title="الإيراد الإجمالي قبل الاسترداد" Value="@Money(_report.GrossRevenue)" Icon="bi-bar-chart" /></div>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(_report.ScopeNote)) { <div class="alert alert-info small">@_report.ScopeNote</div> }
+    <DataTable TItem="FinancialReportLineDto" Items="_report.ByCategory" IsLoading="_loading" EmptyTitle="لا توجد حركات في الفترة المحددة">
+        <HeaderTemplate><th>البند</th><th>الإيراد</th><th>المصروف</th></HeaderTemplate>
+        <RowTemplate Context="line"><td>@line.Category</td><td class="text-success">@Money(line.Revenue)</td><td class="text-danger">@Money(line.Expense)</td></RowTemplate>
+    </DataTable>
+    <div class="small text-muted mt-2">تاريخ إنشاء التقرير: @_report.GeneratedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</div>
+}
+
+@code {
+    private FinancialReportRequest _request = new();
+    private FinancialReportDto? _report;
+    private List<DepartmentDto> _departments = new();
+    private bool _loading;
+    private string CsvUrl => $"/api/export/financial-report/csv?fromDate={_request.FromDate?.ToString("yyyy-MM-dd")}&toDate={_request.ToDate?.ToString("yyyy-MM-dd")}&departmentId={_request.DepartmentId}&academicYear={_request.AcademicYear}";
+    protected override async Task OnInitializedAsync() { _departments = await AcademicService.GetDepartmentsAsync(); await LoadAsync(); }
+    private async Task LoadAsync() { _loading = true; try { _report = await FinanceService.GetFinancialReportAsync(_request); } catch { ToastSvc.ShowError("تعذر تحميل التقرير المالي."); } finally { _loading = false; } }
+    private static string Money(decimal value) => $"{value:N2} ج.م";
+}

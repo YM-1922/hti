@@ -140,6 +140,7 @@ public class ExamResultConfiguration : IEntityTypeConfiguration<ExamResult>
         builder.ToTable("Exam_Results", t => t.HasCheckConstraint("CK_ExamResults_MaxMark", "[Max_Mark] > 0"));
         builder.HasKey(x => x.ExamId);
         builder.Property(x => x.ExamId).HasColumnName("Exam_ID");
+        builder.Property(x => x.ExamName).HasColumnName("Exam_Name").HasMaxLength(200);
         builder.Property(x => x.SectionId).HasColumnName("Section_ID");
         builder.Property(x => x.CommitteeId).HasColumnName("Committee_ID");
         builder.Property(x => x.ExamDate).HasColumnName("Exam_Date");

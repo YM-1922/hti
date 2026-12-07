@@ -15,10 +15,13 @@
             Icon="bi-cash-coin"
             Breadcrumbs="@(new() { new("الشؤون المالية") })">
     <Actions>
-        <a href="/api/export/payments/excel?search=@Uri.EscapeDataString(_search ?? "")&status=@Uri.EscapeDataString(_statusFilter ?? "")&fromDate=@(_fromDate?.ToString("yyyy-MM-dd") ?? "")&toDate=@(_toDate?.ToString("yyyy-MM-dd") ?? "")" target="_blank" class="btn btn-outline-success btn-sm">
+        <a href="/financial-reports" class="btn btn-outline-primary btn-sm"><i class="bi bi-graph-up me-1"></i> التقرير المالي</a>
+        <a href="/financial-revenue" class="btn btn-outline-success btn-sm"><i class="bi bi-cash-stack me-1"></i> الإيرادات الأخرى</a>
+        <a href="/financial-expenses" class="btn btn-outline-warning btn-sm"><i class="bi bi-wallet me-1"></i> المصروفات</a>
+        <a href="/api/export/payments/excel?search=@Uri.EscapeDataString(_search ?? "")&status=@Uri.EscapeDataString(_statusFilter ?? "")&fromDate=@(_fromDate?.ToString("yyyy-MM-dd") ?? "")&toDate=@(_toDate?.ToString("yyyy-MM-dd") ?? "")&departmentId=@_departmentId&academicYear=@_academicYear&paymentMethod=@_paymentMethod&paymentType=@Uri.EscapeDataString(_paymentType ?? "")" target="_blank" class="btn btn-outline-success btn-sm">
             <i class="bi bi-file-earmark-excel me-1"></i> Excel
         </a>
-        <a href="/api/export/payments/pdf?search=@Uri.EscapeDataString(_search ?? "")&status=@Uri.EscapeDataString(_statusFilter ?? "")&fromDate=@(_fromDate?.ToString("yyyy-MM-dd") ?? "")&toDate=@(_toDate?.ToString("yyyy-MM-dd") ?? "")" target="_blank" class="btn btn-outline-danger btn-sm">
+        <a href="/api/export/payments/pdf?search=@Uri.EscapeDataString(_search ?? "")&status=@Uri.EscapeDataString(_statusFilter ?? "")&fromDate=@(_fromDate?.ToString("yyyy-MM-dd") ?? "")&toDate=@(_toDate?.ToString("yyyy-MM-dd") ?? "")&departmentId=@_departmentId&academicYear=@_academicYear&paymentMethod=@_paymentMethod&paymentType=@Uri.EscapeDataString(_paymentType ?? "")" target="_blank" class="btn btn-outline-danger btn-sm">
             <i class="bi bi-file-earmark-pdf me-1"></i> PDF
         </a>
         <button class="btn btn-outline-info btn-sm" @onclick="() => _showInstallmentModal = true">
@@ -34,10 +37,10 @@
 </PageHeader>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-3"><StatCard Title="إجمالي المحصل" Value="@($"{_summary.TotalCollected:N2} ج.م")" Description="@($"اليوم: {_summary.TodayCollected:N0} | الشهر: {_summary.MonthCollected:N0}")" Icon="bi-cash-stack" IconBgClass="bg-success-subtle text-success" ValueClass="text-success" /></div>
-    <div class="col-md-3"><StatCard Title="المستحقات المتبقية" Value="@($"{_summary.TotalPending:N2} ج.م")" Description="@($"من أصل {_summary.TotalBilled:N0} ج.م")" Icon="bi-hourglass-split" IconBgClass="bg-warning-subtle text-warning" ValueClass="text-warning" /></div>
-    <div class="col-md-3"><StatCard Title="إجمالي المرتجعات" Value="@($"{_summary.TotalRefunded:N2} ج.م")" Description="عمليات الاسترداد" Icon="bi-arrow-counterclockwise" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
-    <div class="col-md-3"><StatCard Title="نسبة التحصيل" Value="@($"{_summary.CollectionPercentage}%")" Description="@($"السنوي: {_summary.YearCollected:N0} ج.م")" Icon="bi-pie-chart-fill" IconBgClass="bg-primary-subtle text-primary" ValueClass="text-primary" /></div>
+    <div class="col-md-3"><button type="button" class="dashboard-stat-action" @onclick="ShowPaidPaymentsAsync"><StatCard Title="إجمالي المحصل" Value="@($"{_summary.TotalCollected:N2} ج.م")" Description="@($"اليوم: {_summary.TodayCollected:N0} | الشهر: {_summary.MonthCollected:N0}")" Icon="bi-cash-stack" IconBgClass="bg-success-subtle text-success" ValueClass="text-success" /></button></div>
+    <div class="col-md-3"><button type="button" class="dashboard-stat-action" @onclick="ShowFeesAsync"><StatCard Title="المستحقات المتبقية" Value="@($"{_summary.TotalPending:N2} ج.م")" Description="@($"من أصل {_summary.TotalBilled:N0} ج.م")" Icon="bi-hourglass-split" IconBgClass="bg-warning-subtle text-warning" ValueClass="text-warning" /></button></div>
+    <div class="col-md-3"><button type="button" class="dashboard-stat-action" @onclick="ShowRefundsAsync"><StatCard Title="إجمالي المرتجعات" Value="@($"{_summary.TotalRefunded:N2} ج.م")" Description="عمليات الاسترداد" Icon="bi-arrow-counterclockwise" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></button></div>
+    <div class="col-md-3"><button type="button" class="dashboard-stat-action" @onclick="ShowAllPaymentsAsync"><StatCard Title="نسبة التحصيل" Value="@($"{_summary.CollectionPercentage}%")" Description="@($"السنوي: {_summary.YearCollected:N0} ج.م")" Icon="bi-pie-chart-fill" IconBgClass="bg-primary-subtle text-primary" ValueClass="text-primary" /></button></div>
 </div>
 
 <ul class="nav nav-tabs mb-3">
@@ -57,6 +60,10 @@
                 <option value="Refunded">مسترد (Refunded)</option>
             </select>
         </div>
+        <div class="col-md-2"><select class="form-select form-select-sm" @bind="_departmentId"><option value="">كل الأقسام</option>@foreach (var department in _departments) { <option value="@department.DeptId">@department.DeptName</option> }</select></div>
+        <div class="col-md-1"><select class="form-select form-select-sm" @bind="_academicYear"><option value="">الفرقة</option><option value="1">الأولى</option><option value="2">الثانية</option><option value="3">الثالثة</option><option value="4">الرابعة</option></select></div>
+        <div class="col-md-2"><select class="form-select form-select-sm" @bind="_paymentMethod"><option value="">كل طرق الدفع</option><option value="Cash">نقداً</option><option value="BankTransfer">تحويل بنكي</option><option value="Card">بطاقة</option><option value="Cheque">شيك</option></select></div>
+        <div class="col-md-2"><input class="form-control form-control-sm" placeholder="نوع المعاملة" @bind="_paymentType" /></div>
         <div class="col-md-2"><input type="date" class="form-control form-control-sm" @bind="_fromDate" title="من تاريخ" /></div>
         <div class="col-md-2"><input type="date" class="form-control form-control-sm" @bind="_toDate" title="إلى تاريخ" /></div>
         <div class="col-md-2"><button class="btn btn-primary btn-sm w-100" @onclick="LoadAsync">تطبيق الفلتر</button></div>
@@ -210,6 +217,11 @@ else
     private string _tab = "payments";
     private string? _search;
     private string? _statusFilter;
+    private int? _departmentId;
+    private byte? _academicYear;
+    private string? _paymentMethod;
+    private string? _paymentType;
+    private List<DepartmentDto> _departments = new();
     private DateOnly? _fromDate;
     private DateOnly? _toDate;
     private bool _showPayModal;
@@ -230,6 +242,7 @@ else
     {
         _students = (await StudentService.GetStudentsAsync(new StudentFilterQuery { Page = 1, PageSize = 500 })).Items.ToList();
         _terms = await AcademicService.GetTermsAsync();
+        _departments = await AcademicService.GetDepartmentsAsync();
         await LoadAsync();
     }
 
@@ -237,10 +250,16 @@ else
     {
         _loading = true;
         _summary = await FinanceService.GetSummaryAsync();
-        _payments = await FinanceService.GetPaymentsAsync(new PagedQuery { Search = _search, Page = _page, PageSize = 20 }, _statusFilter, _fromDate, _toDate);
+        _payments = await FinanceService.GetPaymentsAsync(new PagedQuery { Search = _search, Page = _page, PageSize = 20 }, _statusFilter, _fromDate, _toDate,
+            departmentId: _departmentId, academicYear: _academicYear, paymentMethod: _paymentMethod, paymentType: _paymentType);
         _fees = await FinanceService.GetFeesAsync(_search);
         _loading = false;
     }
+
+    private async Task ShowPaidPaymentsAsync() { _tab = "payments"; _statusFilter = "Paid"; await LoadAsync(); }
+    private async Task ShowFeesAsync() { _tab = "fees"; _statusFilter = null; await LoadAsync(); }
+    private async Task ShowRefundsAsync() { _tab = "payments"; _statusFilter = "Refunded"; await LoadAsync(); }
+    private async Task ShowAllPaymentsAsync() { _tab = "payments"; _statusFilter = null; await LoadAsync(); }
 
     private async Task GoToPageAsync(int next) { _page = next; await LoadAsync(); }
 

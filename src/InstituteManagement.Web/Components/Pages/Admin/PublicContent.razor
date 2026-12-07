@@ -1,0 +1,120 @@
+@page "/admin/public-content"
+@attribute [Authorize(Policy = AppPolicies.SuperAdminOnly)]
+@inject PublicSiteService Site
+@inject IAcademicService AcademicService
+@inject ToastService ToastSvc
+
+<PageTitle>إدارة محتوى الموقع العام</PageTitle>
+<PageHeader Title="إدارة محتوى الموقع العام" Description="تحرير النصوص التعريفية واعتماد الملفات الأكاديمية العامة ومراجعة رسائل التواصل." Icon="bi-globe2" Breadcrumbs="@(new() { new("الموقع العام") })" />
+
+<div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>الأخبار تُدار من <a href="/public-relations">إدارة العلاقات العامة</a>، ووصف الأقسام من <a href="/academic-affairs">الشؤون الأكاديمية</a>. لا تُعرض معلومات هيئة التدريس إلا بعد اعتماد نشرها هنا.</div>
+@if (!string.IsNullOrWhiteSpace(_loadError)) { <ErrorState Title="تعذر تحميل محتوى الموقع" Message="تعذر الاتصال ببيانات الموقع. حاول إعادة تحميل الصفحة." /> }
+else
+{
+    <div class="hti-card p-4 mb-4">
+        <h2 class="h5 fw-bold mb-1">النصوص ومعلومات التواصل</h2><p class="text-muted small">لا تُدخل إلا معلومات رسمية تم التحقق منها. اترك الحقول فارغة إذا لم تتوفر المعلومة.</p>
+        <div class="row g-3">
+            @foreach (var field in _fields)
+            {
+                <div class="col-md-6"><label class="form-label fw-semibold" for="@field.Key">@field.Label</label><textarea id="@field.Key" class="form-control" rows="@(field.Multiline ? 4 : 2)" maxlength="4000" @bind="_content[field.Key]"></textarea></div>
+            }
+        </div>
+        <button class="btn btn-primary mt-3" @onclick="SaveContentAsync" disabled="@_busy"><i class="bi bi-save me-1"></i>حفظ المحتوى</button>
+    </div>
+
+    <div class="hti-card p-4 mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><div><h2 class="h5 fw-bold mb-1">الملفات العامة لأعضاء هيئة التدريس</h2><p class="small text-muted mb-0">تُحفظ فقط بيانات التعريف الأكاديمي. لا تُستخدم أرقام الهاتف أو البريد الوظيفي أو الرواتب.</p></div><button class="btn btn-outline-primary btn-sm" @onclick="NewFaculty"><i class="bi bi-plus-lg me-1"></i>إضافة ملف</button></div>
+        @if (_faculty.Count == 0) { <div class="text-muted small">لا توجد ملفات تعريف بعد.</div> }
+        else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>الاسم</th><th>اللقب الأكاديمي</th><th>القسم</th><th>النشر</th><th></th></tr></thead><tbody>@foreach (var person in _faculty) { <tr><td>@person.FullName</td><td>@person.AcademicTitle</td><td>@DepartmentName(person.DeptId)</td><td><span class="badge @(person.IsPublished ? "bg-success" : "bg-secondary")">@(person.IsPublished ? "منشور" : "مسودة")</span></td><td><button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditFaculty(person)">تعديل</button><button class="btn btn-sm btn-outline-danger" @onclick="() => _deleteTarget = person">حذف</button></td></tr> }</tbody></table></div> }
+    </div>
+
+    <div class="hti-card p-4">
+        <h2 class="h5 fw-bold mb-1">رسائل التواصل</h2><p class="small text-muted">تظهر الرسائل هنا للمسؤولين المخولين فقط. يتم عرض آخر 200 رسالة.</p>
+        @if (_messages.Count == 0) { <div class="text-muted small">لا توجد رسائل حتى الآن.</div> }
+        else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>التاريخ</th><th>المرسل</th><th>البريد</th><th>الموضوع والرسالة</th><th>الحالة</th><th></th></tr></thead><tbody>@foreach (var message in _messages) { <tr><td class="text-nowrap">@message.SubmittedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td><td>@message.Name</td><td><a href="mailto:@message.Email">@message.Email</a></td><td><strong>@message.Subject</strong><div class="small text-muted" style="max-width:420px;white-space:pre-line">@message.Message</div></td><td>@(message.IsHandled ? "تمت المتابعة" : "جديدة")</td><td><button class="btn btn-sm btn-outline-secondary" @onclick="() => ToggleHandledAsync(message)">@(message.IsHandled ? "إعادة فتح" : "تمت المتابعة")</button></td></tr> }</tbody></table></div> }
+    </div>
+}
+
+<Modal IsOpen="_showFaculty" Title="@(_profile.PublicFacultyProfileId == 0 ? "إضافة ملف أكاديمي عام" : "تعديل الملف الأكاديمي")" SizeClass="modal-lg" OnClose="() => _showFaculty = false">
+    <ChildContent>
+        <div class="row g-2">
+            <div class="col-md-6"><FormField Label="الاسم" Required="true"><input class="form-control" @bind="_profile.FullName" maxlength="150" /></FormField></div>
+            <div class="col-md-6"><FormField Label="اللقب الأكاديمي" Required="true"><input class="form-control" @bind="_profile.AcademicTitle" maxlength="100" placeholder="يُدخل اللقب بعد التحقق منه" /></FormField></div>
+            <div class="col-md-6"><FormField Label="القسم"><select class="form-select" @bind="_profile.DeptId"><option value="">غير محدد</option>@foreach (var department in _departments) { <option value="@department.DeptId">@department.DeptName</option> }</select></FormField></div>
+            <div class="col-md-6"><FormField Label="التخصص"><input class="form-control" @bind="_profile.Specialization" maxlength="180" /></FormField></div>
+            <div class="col-12"><FormField Label="نبذة مهنية عامة"><textarea class="form-control" rows="4" @bind="_profile.Biography" maxlength="1200"></textarea></FormField></div>
+            <div class="col-md-6"><FormField Label="ترتيب العرض"><input class="form-control" type="number" min="0" @bind="_profile.DisplayOrder" /></FormField></div>
+            <div class="col-md-6 d-flex align-items-end mb-3"><div class="form-check"><input id="faculty-published" type="checkbox" class="form-check-input" @bind="_profile.IsPublished" /><label class="form-check-label" for="faculty-published">اعتماد الملف للنشر العام</label></div></div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_formError)) { <div class="alert alert-danger">@_formError</div> }
+    </ChildContent>
+    <Footer><button class="btn btn-secondary btn-sm" @onclick="() => _showFaculty = false">إلغاء</button><button class="btn btn-primary btn-sm" @onclick="SaveFacultyAsync">حفظ</button></Footer>
+</Modal>
+<ConfirmDialog IsOpen="_deleteTarget is not null" Title="حذف الملف العام" Message="سيتم حذف ملف التعريف العام. هل تريد المتابعة؟" ConfirmText="حذف" OnConfirm="DeleteFacultyAsync" OnCancel="() => _deleteTarget = null" />
+
+@code {
+    private readonly (string Key, string Label, bool Multiline)[] _fields =
+    [
+        ("PublicSite.HeroTitle", "عنوان الصفحة الرئيسية", false), ("PublicSite.HeroText", "النص التعريفي في الواجهة", true),
+        ("PublicSite.AboutSummary", "النبذة المختصرة", true), ("PublicSite.History", "التاريخ الموثق", true),
+        ("PublicSite.Vision", "الرؤية", true), ("PublicSite.Mission", "الرسالة", true),
+        ("PublicSite.Objectives", "الأهداف", true), ("PublicSite.Values", "القيم", true),
+        ("PublicSite.ContactAddress", "العنوان الرسمي", true), ("PublicSite.ContactPhone", "رقم التواصل الرسمي", false),
+        ("PublicSite.ContactEmail", "بريد التواصل الرسمي", false), ("PublicSite.ContactHours", "مواعيد استقبال التواصل", false)
+    ];
+    private Dictionary<string, string> _content = new();
+    private List<PublicFacultyProfile> _faculty = new();
+    private List<DepartmentDto> _departments = new();
+    private List<PublicContactMessage> _messages = new();
+    private PublicFacultyProfile _profile = new();
+    private PublicFacultyProfile? _deleteTarget;
+    private bool _busy, _showFaculty;
+    private string? _loadError, _formError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var values = await Site.GetContentAsync();
+            foreach (var key in PublicSiteService.ContentKeys) _content[key] = values.GetValueOrDefault(key, "");
+            await LoadListsAsync();
+        }
+        catch { _loadError = "تعذر الوصول إلى بيانات الموقع. تأكد من تطبيق ترحيل قاعدة البيانات الخاص بالموقع العام."; }
+    }
+
+    private async Task LoadListsAsync()
+    {
+        await using var db = await AppDbFactory.CreateDbContextAsync();
+        _faculty = await db.PublicFacultyProfiles.AsNoTracking().OrderBy(x => x.DisplayOrder).ThenBy(x => x.FullName).ToListAsync();
+        _messages = await Site.GetContactMessagesAsync();
+        _departments = await AcademicService.GetDepartmentsAsync();
+    }
+
+    [Inject] private IDbContextFactory<InstituteDbContext> AppDbFactory { get; set; } = default!;
+    private string DepartmentName(int? id) => _departments.FirstOrDefault(x => x.DeptId == id)?.DeptName ?? "—";
+
+    private async Task SaveContentAsync()
+    {
+        _busy = true;
+        try { foreach (var field in _fields) await Site.SaveContentAsync(field.Key, _content[field.Key]); ToastSvc.ShowSuccess("تم حفظ محتوى الموقع."); }
+        catch { ToastSvc.ShowError("تعذر حفظ المحتوى. تحقق من الاتصال وحاول مجدداً."); }
+        finally { _busy = false; }
+    }
+
+    private void NewFaculty() { _profile = new(); _formError = null; _showFaculty = true; }
+    private void EditFaculty(PublicFacultyProfile item) { _profile = new() { PublicFacultyProfileId = item.PublicFacultyProfileId, DeptId = item.DeptId, FullName = item.FullName, AcademicTitle = item.AcademicTitle, Specialization = item.Specialization, Biography = item.Biography, IsPublished = item.IsPublished, DisplayOrder = item.DisplayOrder }; _formError = null; _showFaculty = true; }
+    private async Task SaveFacultyAsync()
+    {
+        try { await Site.SaveFacultyAsync(_profile); _showFaculty = false; await LoadListsAsync(); ToastSvc.ShowSuccess("تم حفظ الملف الأكاديمي."); }
+        catch (Exception ex) { _formError = ex is ArgumentException ? ex.Message : "تعذر حفظ الملف الأكاديمي."; }
+    }
+    private async Task DeleteFacultyAsync()
+    {
+        if (_deleteTarget is null) return;
+        await Site.DeleteFacultyAsync(_deleteTarget.PublicFacultyProfileId); _deleteTarget = null; await LoadListsAsync(); ToastSvc.ShowSuccess("تم حذف الملف العام.");
+    }
+    private async Task ToggleHandledAsync(PublicContactMessage message)
+    {
+        await Site.MarkContactHandledAsync(message.PublicContactMessageId, !message.IsHandled); await LoadListsAsync();
+    }
+}

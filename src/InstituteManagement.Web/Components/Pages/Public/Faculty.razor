@@ -1,0 +1,14 @@
+@page "/faculty"
+@layout PublicLayout
+@inject PublicSiteService Site
+
+<PageTitle>أعضاء هيئة التدريس | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+<section class="public-page-hero"><div class="public-container"><div><h1>أعضاء هيئة التدريس</h1><p>ملفات التعريف الأكاديمية التي وافق المعهد على نشرها.</p></div><i class="bi bi-people fs-1 opacity-50"></i></div></section>
+<section class="public-page-body"><div class="public-container">
+    @if (_faculty.Count == 0) { <div class="public-empty">لا توجد ملفات عامة معتمدة للعرض حالياً. تبقى بيانات الموظفين الداخلية خاصة ولا تظهر على هذا الموقع.</div> }
+    else { <div class="public-grid">@foreach (var person in _faculty) { <article class="public-card"><div class="public-faculty-avatar"><i class="bi bi-person-workspace"></i></div><h2 class="h5 fw-bold">@person.Name</h2><div class="fw-semibold text-primary mb-1">@person.Title</div>@if (!string.IsNullOrWhiteSpace(person.Department)) { <div class="small text-muted mb-2">@person.Department</div> }@if (!string.IsNullOrWhiteSpace(person.Specialization)) { <p><strong>التخصص:</strong> @person.Specialization</p> }@if (!string.IsNullOrWhiteSpace(person.Biography)) { <p class="mt-2">@person.Biography</p> }</article> }</div> }
+</div></section>
+@code {
+    private List<PublicFaculty> _faculty = new();
+    protected override async Task OnInitializedAsync() { try { _faculty = await Site.GetFacultyAsync(); } catch { } }
+}

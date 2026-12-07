@@ -1,4 +1,5 @@
 @inject IAdminGovernanceService AdminService
+@inject ILogger<InstituteLogo> Logger
 
 <div class="d-flex align-items-center gap-2 @CssClass">
     <div class="hti-logo-box" style="width:@(Size)px;height:@(Size)px;@(LightBackground ? "background:#fff;border-color:var(--hti-border);" : "background:#fff;border-color:rgba(255,255,255,0.35);")">
@@ -39,6 +40,11 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _logoPath = await AdminService.GetInstituteLogoPathAsync();
+        try { _logoPath = await AdminService.GetInstituteLogoPathAsync(); }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Institute logo lookup failed; using the bundled fallback image.");
+            _logoPath = "/images/hti-logo.jpg";
+        }
     }
 }

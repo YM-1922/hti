@@ -2,7 +2,8 @@
 @attribute [Authorize(Policy = AppPolicies.StudentAffairsAccess)]
 @inject IStudentService StudentService
 @inject IAcademicService AcademicService
-@inject IFileStorageService FileStorage
+@inject IPrivateFileStorageService PrivateFileStorage
+@inject ILogger<StudentProfile> Logger
 @inject ToastService ToastSvc
 
 <PageTitle>ملف الطالب الكامل | المعهد العالي التكنولوجي ببني سويف</PageTitle>
@@ -36,7 +37,7 @@ else
             <div class="hti-card p-3 text-center h-100">
                 @if (!string.IsNullOrWhiteSpace(_student.ProfilePicturePath))
                 {
-                    <img src="@_student.ProfilePicturePath" class="rounded-circle mb-2 border" style="width:104px;height:104px;object-fit:cover;" />
+                    <img src="@($"/api/students/{_student.StudentId}/photo")" alt="صورة الطالب" class="rounded-circle mb-2 border" style="width:104px;height:104px;object-fit:cover;" />
                 }
                 else
                 {
@@ -93,7 +94,7 @@ else
                     <td><span class="badge bg-info-subtle text-info">@d.DocumentStatus</span></td>
                     <td>
                         <div class="btn-group btn-group-sm">
-                            @if (!string.IsNullOrWhiteSpace(d.FilePath)) { <a href="@d.FilePath" target="_blank" class="btn btn-outline-primary">فتح</a> }
+                            @if (!string.IsNullOrWhiteSpace(d.FilePath)) { <a href="@($"/api/students/{StudentId}/documents/{d.DocumentId}")" class="btn btn-outline-primary">تنزيل</a> }
                             <button class="btn btn-outline-danger" @onclick="() => _deleteDocTarget = d" title="حذف المستند"><i class="bi bi-trash"></i></button>
                         </div>
                     </td>
@@ -253,27 +254,47 @@ else
     private async Task UploadProfilePictureAsync(InputFileChangeEventArgs e)
     {
         if (_student is null) return;
-        await using var s = e.File.OpenReadStream(5 * 1024 * 1024);
-        var path = await FileStorage.SaveFileAsync(s, e.File.Name, "students/photos");
-        await StudentService.UpdateStudentAsync(new StudentSaveDto
+        if (!SystemValidationRules.IsAllowedStudentPhoto(e.File.Name, e.File.Size))
         {
-            StudentId = _student.StudentId, DeptId = _student.DeptId, StudentCode = _student.StudentCode,
-            NationalId = _student.NationalId, Name = _student.Name, BirthDate = _student.BirthDate,
-            Gender = _student.Gender, Phone = _student.Phone, Email = _student.Email, Address = _student.Address,
-            AdmissionDate = _student.AdmissionDate, AcademicYear = _student.AcademicYear, StudyStage = _student.StudyStage,
-            Status = _student.Status, ProfilePicturePath = path
-        });
-        ToastSvc.ShowSuccess("تم تحديث صورة الطالب.");
-        await LoadAsync();
+            ToastSvc.ShowError("اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز 5 ميجابايت.");
+            return;
+        }
+        try
+        {
+            await using var s = e.File.OpenReadStream(5 * 1024 * 1024);
+            var stored = await PrivateFileStorage.SaveAsync(s, e.File.Name, "students/photos", 5 * 1024 * 1024);
+            var path = "private:" + stored.StoragePath;
+            await StudentService.UpdateStudentAsync(new StudentSaveDto
+            {
+                StudentId = _student.StudentId, DeptId = _student.DeptId, StudentCode = _student.StudentCode,
+                NationalId = _student.NationalId, Name = _student.Name, BirthDate = _student.BirthDate,
+                Gender = _student.Gender, Phone = _student.Phone, Email = _student.Email, Address = _student.Address,
+                AdmissionDate = _student.AdmissionDate, AcademicYear = _student.AcademicYear, StudyStage = _student.StudyStage,
+                Status = _student.Status, ProfilePicturePath = path
+            });
+            ToastSvc.ShowSuccess("تم تحديث صورة الطالب.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { Logger.LogWarning(ex, "Student profile image upload failed for student {StudentId}.", StudentId); ToastSvc.ShowError("تعذر رفع الصورة. تحقق من الملف وحاول مرة أخرى."); }
     }
 
     private async Task UploadDocumentAsync(InputFileChangeEventArgs e)
     {
-        await using var s = e.File.OpenReadStream(10 * 1024 * 1024);
-        var path = await FileStorage.SaveFileAsync(s, e.File.Name, "students/documents");
-        await StudentService.AddDocumentAsync(StudentId, _docType, e.File.Name, path);
-        ToastSvc.ShowSuccess("تم رفع المستند وحفظه.");
-        await LoadAsync();
+        if (!SystemValidationRules.IsAllowedStudentDocument(e.File.Name, e.File.Size))
+        {
+            ToastSvc.ShowError("أنواع الملفات المسموحة PDF وJPG وPNG وDOC وDOCX، وبحد أقصى 10 ميجابايت.");
+            return;
+        }
+        try
+        {
+            await using var s = e.File.OpenReadStream(10 * 1024 * 1024);
+            var stored = await PrivateFileStorage.SaveAsync(s, e.File.Name, "students/documents", 10 * 1024 * 1024);
+            var path = "private:" + stored.StoragePath;
+            await StudentService.AddDocumentAsync(StudentId, _docType, e.File.Name, path);
+            ToastSvc.ShowSuccess("تم رفع المستند وحفظه.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { Logger.LogWarning(ex, "Student document upload failed for student {StudentId}.", StudentId); ToastSvc.ShowError("تعذر رفع المستند. تحقق من الملف وحاول مرة أخرى."); }
     }
 
     private async Task AddTransferAsync()

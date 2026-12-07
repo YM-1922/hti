@@ -13,10 +13,18 @@
 </div>
 
 <nav class="py-2 flex-grow-1" @onclick="OnItemClicked">
+    <AuthorizeView>
+        <Authorized>
+            <NavLink class="hti-nav-link" href="/files" title="إدارة الملفات الآمنة">
+                <i class="bi bi-folder2-open"></i>
+                <span class="hti-nav-label">إدارة الملفات</span>
+            </NavLink>
+        </Authorized>
+    </AuthorizeView>
     <AuthorizeView Roles="SuperAdmin,Dean">
         <div class="hti-nav-group">@UiState.T("القيادة والحوكمة", "Leadership")</div>
         <AuthorizeView Roles="SuperAdmin" Context="saCtx">
-            <NavLink class="hti-nav-link" href="/" Match="NavLinkMatch.All" title="@UiState.T("لوحة التحكم الرئيسية", "Dashboard")">
+            <NavLink class="hti-nav-link" href="/dashboard" Match="NavLinkMatch.All" title="@UiState.T("لوحة التحكم الرئيسية", "Dashboard")">
                 <i class="bi bi-speedometer2"></i>
                 <span class="hti-nav-label">@UiState.T("لوحة التحكم الرئيسية", "Super Admin")</span>
             </NavLink>
@@ -25,9 +33,9 @@
             <i class="bi bi-award-fill"></i>
             <span class="hti-nav-label">@UiState.T("لوحة عميد المعهد", "Institute Dean")</span>
         </NavLink>
-        <NavLink class="hti-nav-link" href="/admin-operations" title="@UiState.T("الشئون الإدارية والخدمات", "Operations & Services")">
+        <NavLink class="hti-nav-link" href="/admin-operations" title="الأمين العام">
             <i class="bi bi-building-gear"></i>
-            <span class="hti-nav-label">@UiState.T("الشئون الإدارية والخدمات", "Operations & Services")</span>
+            <span class="hti-nav-label">الأمين العام</span>
         </NavLink>
     </AuthorizeView>
 
@@ -146,6 +154,14 @@
         <NavLink class="hti-nav-link" href="/admin/settings" title="@UiState.T("إعدادات النظام", "Settings")">
             <i class="bi bi-sliders"></i>
             <span class="hti-nav-label">@UiState.T("إعدادات النظام", "System Settings")</span>
+        </NavLink>
+        <NavLink class="hti-nav-link" href="/admin/public-content" title="إدارة محتوى الموقع العام">
+            <i class="bi bi-globe2"></i>
+            <span class="hti-nav-label">محتوى الموقع العام</span>
+        </NavLink>
+        <NavLink class="hti-nav-link" href="/admin/backups" title="النسخ الاحتياطي والاستعادة">
+            <i class="bi bi-cloud-check"></i>
+            <span class="hti-nav-label">النسخ الاحتياطي</span>
         </NavLink>
     </AuthorizeView>
 </nav>

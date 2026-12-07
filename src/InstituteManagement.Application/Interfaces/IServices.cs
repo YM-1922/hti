@@ -22,6 +22,8 @@ public interface IStudentService
     Task AddTransferAsync(StudentTransferDto dto, CancellationToken ct = default);
     Task AddDisciplinaryRecordAsync(StudentDisciplinaryDto dto, CancellationToken ct = default);
     Task<int> ImportStudentsFromExcelAsync(Stream excelStream, CancellationToken ct = default);
+    Task<StudentImportPreviewDto> PreviewStudentsFromExcelAsync(Stream excelStream, CancellationToken ct = default);
+    Task<int> CommitStudentImportAsync(IReadOnlyCollection<StudentImportRowDto> rows, string? actorUserId = null, string? actorName = null, CancellationToken ct = default);
 }
 
 public interface IAcademicService
@@ -43,6 +45,7 @@ public interface IAcademicService
     Task DeleteRoomAsync(int roomId, CancellationToken ct = default);
 
     Task<List<AcademicStaffDto>> GetAcademicStaffAsync(int? deptId = null, string? search = null, CancellationToken ct = default);
+    Task<AcademicStaffDto?> GetAcademicStaffByUserIdAsync(string userId, CancellationToken ct = default);
     Task<int> SaveAcademicStaffAsync(AcademicStaffDto dto, CancellationToken ct = default);
     Task ArchiveAcademicStaffAsync(int staffId, CancellationToken ct = default);
 
@@ -57,11 +60,13 @@ public interface IAcademicService
     Task<List<AttendanceRecordDto>> GetAttendanceAsync(int? sectionId = null, DateOnly? date = null, CancellationToken ct = default);
     Task SaveAttendanceAsync(int enrollmentId, DateOnly date, string status, string? notes, CancellationToken ct = default);
 
-    Task<List<TimetableDto>> GetTimetablesAsync(int? sectionId = null, CancellationToken ct = default);
+    Task<List<TimetableDto>> GetTimetablesAsync(int? sectionId = null, CancellationToken ct = default, int? staffId = null);
     Task<int> SaveTimetableAsync(TimetableDto dto, CancellationToken ct = default);
     Task DeleteTimetableAsync(int timetableId, CancellationToken ct = default);
 
-    Task<List<TrainingDto>> GetTrainingsAsync(CancellationToken ct = default);
+    Task<List<TrainingDto>> GetTrainingsAsync(CancellationToken ct = default, int? supervisorId = null);
+    Task SaveAttendanceForStaffAsync(int enrollmentId, DateOnly date, string status, string? notes, string userId, CancellationToken ct = default);
+    Task<List<AttendanceRecordDto>> GetAttendanceForStaffAsync(string userId, int? sectionId = null, DateOnly? date = null, CancellationToken ct = default);
     Task<int> SaveTrainingAsync(TrainingDto dto, CancellationToken ct = default);
     Task DeleteTrainingAsync(int trainingId, CancellationToken ct = default);
 }
@@ -73,10 +78,22 @@ public interface IFinanceService
     Task<int> CreateFeeAsync(StudentFeeDto dto, CancellationToken ct = default);
     Task CreateInstallmentsAsync(int studentId, int? termId, string titlePrefix, decimal totalAmount, int installmentsCount, DateOnly firstDueDate, CancellationToken ct = default);
     Task DeleteFeeAsync(int feeId, CancellationToken ct = default);
-    Task<PagedResult<StudentPaymentDto>> GetPaymentsAsync(PagedQuery query, string? statusFilter = null, DateOnly? fromDate = null, DateOnly? toDate = null, CancellationToken ct = default);
+    Task<PagedResult<StudentPaymentDto>> GetPaymentsAsync(PagedQuery query, string? statusFilter = null, DateOnly? fromDate = null, DateOnly? toDate = null, CancellationToken ct = default, int? departmentId = null, byte? academicYear = null, string? paymentMethod = null, string? paymentType = null);
     Task<int> RecordPaymentAsync(StudentPaymentDto dto, string? actorUserId = null, string? actorName = null, CancellationToken ct = default);
     Task RefundPaymentAsync(int paymentId, string? reason, string? actorUserId = null, string? actorName = null, CancellationToken ct = default);
     Task<StudentPaymentDto?> GetPaymentByIdAsync(int paymentId, CancellationToken ct = default);
+    Task<List<ExpenseCategoryDto>> GetExpenseCategoriesAsync(CancellationToken ct = default);
+    Task<int> SaveExpenseCategoryAsync(ExpenseCategoryDto dto, string? actorUserId = null, string? actorName = null, CancellationToken ct = default);
+    Task<List<InstituteExpenseDto>> GetExpensesAsync(string? search = null, int? categoryId = null, DateOnly? fromDate = null, DateOnly? toDate = null, CancellationToken ct = default);
+    Task<ExpenseSummaryDto> GetExpenseSummaryAsync(CancellationToken ct = default);
+    Task<int> SaveExpenseAsync(InstituteExpenseDto dto, string? actorUserId, string? actorName, CancellationToken ct = default);
+    Task CancelExpenseAsync(int expenseId, string? actorUserId, string? actorName, CancellationToken ct = default);
+    Task<List<OtherRevenueCategoryDto>> GetOtherRevenueCategoriesAsync(CancellationToken ct = default);
+    Task<int> SaveOtherRevenueCategoryAsync(OtherRevenueCategoryDto dto, string? actorUserId, string? actorName, CancellationToken ct = default);
+    Task<List<OtherRevenueTransactionDto>> GetOtherRevenueAsync(string? search = null, int? categoryId = null, DateOnly? fromDate = null, DateOnly? toDate = null, CancellationToken ct = default);
+    Task<int> SaveOtherRevenueAsync(OtherRevenueTransactionDto dto, string? actorUserId, string? actorName, CancellationToken ct = default);
+    Task CancelOtherRevenueAsync(int transactionId, string? actorUserId, string? actorName, CancellationToken ct = default);
+    Task<FinancialReportDto> GetFinancialReportAsync(FinancialReportRequest request, CancellationToken ct = default);
 }
 
 public interface IExamControlService
@@ -92,6 +109,11 @@ public interface IExamControlService
     Task DeleteScheduleAsync(int scheduleId, CancellationToken ct = default);
     Task<List<ExamResultEntryDto>> GetResultsAsync(int? examId = null, string? studentCodeSearch = null, bool publishedOnly = false, CancellationToken ct = default);
     Task SaveStudentResultAsync(ExamResultEntryDto dto, string? actorUserId = null, string? actorName = null, CancellationToken ct = default);
+    byte[] CreateGradeImportTemplate(int examId);
+    Task<GradeImportPreviewDto> PreviewGradeImportAsync(int examId, Stream workbook, CancellationToken ct = default);
+    Task<GradeImportBatchDto> CommitGradeImportAsync(int examId, string fileName, IReadOnlyCollection<GradeImportRowDto> rows, bool overwriteExisting, string? actorUserId = null, string? actorName = null, CancellationToken ct = default);
+    Task<List<GradeImportBatchDto>> GetGradeImportBatchesAsync(string? search = null, int? examId = null, DateOnly? fromDate = null, DateOnly? toDate = null, CancellationToken ct = default);
+    Task<List<GradeImportBatchRowDto>> GetGradeImportBatchRowsAsync(int batchId, CancellationToken ct = default);
     Task PublishExamAsync(int examId, bool publish, string? actorUserId = null, string? actorName = null, CancellationToken ct = default);
     Task<ExamAnalyticsDto> GetExamAnalyticsAsync(int? examId = null, CancellationToken ct = default);
 }
@@ -200,6 +222,8 @@ public interface IExportService
 {
     byte[] ExportStudentsToExcel(IEnumerable<StudentListDto> students);
     byte[] ExportPaymentsToExcel(IEnumerable<StudentPaymentDto> payments);
+    byte[] ExportExpensesToExcel(IEnumerable<InstituteExpenseDto> expenses);
+    byte[] ExportGradeImportBatchToExcel(IEnumerable<GradeImportBatchRowDto> rows);
     byte[] ExportExamResultsToExcel(IEnumerable<ExamResultEntryDto> results);
     byte[] ExportBooksToExcel(IEnumerable<BookDto> books);
     byte[] ExportEquipmentToExcel(IEnumerable<EquipmentDto> equipment);
@@ -218,6 +242,24 @@ public interface IExportService
 public interface IFileStorageService
 {
     Task<string> SaveFileAsync(Stream fileStream, string fileName, string subfolder, CancellationToken ct = default);
+}
+
+public interface IPrivateFileStorageService
+{
+    Task<PrivateFileWriteResult> SaveAsync(Stream source, string originalFileName, string category, long maxSizeBytes, CancellationToken ct = default);
+    void Delete(string storagePath);
+    string ResolvePath(string storagePath);
+    bool TryResolveStudentPath(string? storedPath, string expectedFolder, string legacyWebRootPath, out string fullPath);
+}
+
+public interface IManagedFileService
+{
+    Task<List<ManagedFileDto>> ListAsync(string userId, bool includeAll, string? search = null, string? category = null, CancellationToken ct = default);
+    Task<Guid> CreateAsync(Stream content, string fileName, string category, string userId, string userName, CancellationToken ct = default);
+    Task AddVersionAsync(Guid id, Stream content, string fileName, string userId, bool isAdmin, CancellationToken ct = default);
+    Task<List<ManagedFileVersionDto>> GetVersionsAsync(Guid id, string userId, bool isAdmin, CancellationToken ct = default);
+    Task<ManagedFileDownload?> GetForDownloadAsync(Guid id, string userId, bool isAdmin, CancellationToken ct = default);
+    Task SoftDeleteAsync(Guid id, string userId, bool isAdmin, CancellationToken ct = default);
 }
 
 public interface INotificationBroadcaster

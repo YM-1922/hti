@@ -1,0 +1,15 @@
+@page "/news"
+@layout PublicLayout
+@inject PublicSiteService Site
+
+<PageTitle>الأخبار والإعلانات | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+<section class="public-page-hero"><div class="public-container"><div><h1>الأخبار والإعلانات</h1><p>المواد المنشورة للجمهور من إدارة العلاقات العامة.</p></div><i class="bi bi-megaphone fs-1 opacity-50"></i></div></section>
+<section class="public-page-body"><div class="public-container">
+    @if (_news.Count == 0) { <div class="public-empty">لا توجد أخبار أو إعلانات منشورة حالياً.</div> }
+    else { <div class="public-grid">@foreach (var item in _news) { <article class="public-card public-news-card"><span class="public-news-date">@item.PublishedAt.ToLocalTime().ToString("yyyy/MM/dd") · @item.Category</span><h2 class="h5 fw-bold">@item.Title</h2><p>@Excerpt(item.Content)</p><a class="public-link" href="/news/@item.Id">قراءة الخبر <i class="bi bi-arrow-left"></i></a></article> }</div> }
+</div></section>
+@code {
+    private List<PublicNews> _news = new();
+    private static string Excerpt(string value) => value.Length > 190 ? value[..190] + "…" : value;
+    protected override async Task OnInitializedAsync() { try { _news = await Site.GetPublishedNewsAsync(); } catch { } }
+}

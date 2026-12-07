@@ -14,6 +14,7 @@
             Icon="bi-clipboard2-check-fill"
             Breadcrumbs="@(new() { new("الامتحانات والكنترول") })">
     <Actions>
+        <a href="/exam-import-history" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clock-history me-1"></i>سجل استيراد الدرجات</a>
         <a href="/api/export/results/excel?examId=@_selectedExamId" target="_blank" class="btn btn-outline-success btn-sm">
             <i class="bi bi-file-earmark-excel me-1"></i> تصدير النتائج Excel
         </a>
@@ -29,6 +30,40 @@
     <div class="col-6 col-md-3"><StatCard Title="الراسبون" Value="@_analytics.FailCount.ToString()" Icon="bi-x-circle-fill" IconBgClass="bg-danger-subtle text-danger" ValueClass="text-danger" /></div>
     <div class="col-6 col-md-3"><StatCard Title="الغياب" Value="@_analytics.AbsentCount.ToString()" Icon="bi-person-dash-fill" IconBgClass="bg-warning-subtle text-warning" ValueClass="text-warning" /></div>
 </div>
+
+<section class="hti-card p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div><h6 class="fw-bold mb-1">استيراد درجات من Excel</h6><div class="small text-muted">اختر امتحاناً ثم نزّل قالبه، وارفع الملف لمعاينة الصفوف قبل الحفظ.</div></div>
+        @if (_selectedExamId.HasValue)
+        {
+            <a class="btn btn-outline-success btn-sm" href="/api/exams/@_selectedExamId.Value/grade-template.xlsx"><i class="bi bi-download me-1"></i>تنزيل القالب</a>
+        }
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <InputFile OnChange="PreviewGradeFileAsync" accept=".xlsx" class="form-control form-control-sm" style="max-width:360px" disabled="@(!_selectedExamId.HasValue)" />
+        @if (_gradePreview is not null)
+        {
+            <span class="badge bg-success-subtle text-success">جاهز: @_gradePreview.ValidCount</span>
+            <span class="badge bg-warning-subtle text-warning">تعارض: @_gradePreview.ConflictCount</span>
+            <span class="badge bg-danger-subtle text-danger">غير صالح: @_gradePreview.InvalidCount</span>
+            @if (_gradePreview.ConflictCount > 0)
+            {
+                <label class="form-check-label small"><input class="form-check-input me-1" type="checkbox" @bind="_overwriteGrades" />تحديث الدرجات الموجودة</label>
+            }
+            <button class="btn btn-primary btn-sm" @onclick="CommitGradeImportAsync" disabled="@(_gradePreview.ValidCount == 0 && (!_overwriteGrades || _gradePreview.ConflictCount == 0))">تأكيد استيراد المعاينة</button>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(_gradeImportError)) { <div class="alert alert-danger py-2 mt-2 mb-0 small">@_gradeImportError</div> }
+    @if (_gradePreview is not null)
+    {
+        <div class="table-responsive mt-3"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>الصف</th><th>كود الطالب</th><th>اسم الطالب</th><th>عملي</th><th>نظري</th><th>النتيجة</th></tr></thead><tbody>
+        @foreach (var row in _gradePreview.Rows)
+        {
+            <tr><td>@row.RowNumber</td><td>@row.StudentCode</td><td>@row.StudentName</td><td>@row.PracticalMark</td><td>@row.TheoreticalMark</td><td>@(row.Error ?? (row.HasExistingGrade ? "درجة مسجلة مسبقاً" : "صالح"))</td></tr>
+        }
+        </tbody></table></div>
+    }
+</section>
 
 <ul class="nav nav-tabs mb-3">
     <li class="nav-item"><button class="nav-link @(_tab == "marks" ? "active" : "")" @onclick='() => _tab = "marks"'>رصد الدرجات والنتائج</button></li>
@@ -71,7 +106,7 @@
             <FilterPanel>
                 <div class="col-md-5"><SearchBar @bind-Value="_studentCodeSearch" Placeholder="بحث بكود الطالب أو الاسم..." OnSearch="LoadResultsAsync" /></div>
                 <div class="col-md-5">
-                    <select class="form-select form-select-sm" @bind="_selectedExamId" @bind:after="LoadResultsAsync">
+                    <select class="form-select form-select-sm" @bind="_selectedExamId" @bind:after="OnExamChangedAsync">
                         <option value="">كل الامتحانات</option>
                         @foreach (var ex in _exams) { <option value="@ex.ExamId">@ex.CourseName (@ex.ExamType)</option> }
                     </select>
@@ -102,6 +137,7 @@ else if (_tab == "exams")
         <div class="col-md-4">
             <div class="hti-card p-3">
                 <h6 class="fw-bold mb-3">@(_newExam.ExamId == 0 ? "إنشاء امتحان" : "تعديل بيانات الامتحان")</h6>
+                <FormField Label="اسم الامتحان" Required="true"><input class="form-control form-control-sm" maxlength="200" placeholder="امتحان نهاية الفصل الدراسي الأول" @bind="_newExam.ExamName" /></FormField>
                 <FormField Label="الشعبة الدراسية">
                     <select class="form-select form-select-sm" @bind="_newExam.SectionId">
                         <option value="0">اختر الشعبة...</option>
@@ -132,10 +168,17 @@ else if (_tab == "exams")
             </div>
         </div>
         <div class="col-md-8">
-            <DataTable TItem="ExamDto" Items="_exams" EmptyTitle="لا توجد امتحانات مسجلة">
-                <HeaderTemplate><th>المقرر</th><th>النوع</th><th>التاريخ</th><th>الدرجة</th><th>المرصود</th><th>الحالة</th><th>إجراء الكنترول</th></HeaderTemplate>
+            <FilterPanel>
+                <div class="col-md-4"><input class="form-control form-control-sm" placeholder="بحث باسم الامتحان أو المقرر أو الشعبة" @bind="_examNameSearch" /></div>
+                <div class="col-md-2"><select class="form-select form-select-sm" @bind="_examDeptFilter"><option value="">كل الأقسام</option>@foreach (var dept in _departments) { <option value="@dept.DeptId">@dept.DeptName</option> }</select></div>
+                <div class="col-md-2"><select class="form-select form-select-sm" @bind="_examYearFilter"><option value="">كل الفرق</option><option value="1">الأولى</option><option value="2">الثانية</option><option value="3">الثالثة</option><option value="4">الرابعة</option></select></div>
+                <div class="col-md-2"><input type="date" class="form-control form-control-sm" aria-label="تاريخ الامتحان" @bind="_examDateFilter" /></div>
+                <div class="col-md-2"><button class="btn btn-outline-secondary btn-sm w-100" @onclick="ResetExamFilters">مسح البحث</button></div>
+            </FilterPanel>
+            <DataTable TItem="ExamDto" Items="FilteredExams" EmptyTitle="لا توجد امتحانات مطابقة للبحث">
+                <HeaderTemplate><th>اسم الامتحان</th><th>المقرر / القسم</th><th>النوع</th><th>التاريخ</th><th>الدرجة</th><th>المرصود</th><th>الحالة</th><th>إجراء الكنترول</th></HeaderTemplate>
                 <RowTemplate Context="ex">
-                    <td class="fw-semibold">@ex.CourseName (@ex.SectionNumber)</td><td>@ex.ExamType</td><td>@ex.ExamDate.ToString("yyyy-MM-dd")</td>
+                    <td class="fw-semibold">@(string.IsNullOrWhiteSpace(ex.ExamName) ? ex.CourseName : ex.ExamName)</td><td>@ex.CourseName (@ex.SectionNumber) — @ex.DepartmentName</td><td>@ex.ExamType</td><td>@ex.ExamDate.ToString("yyyy-MM-dd")</td>
                     <td>@ex.MaxMark</td><td>@ex.ResultsCount</td>
                     <td><span class="badge @(ex.IsPublished ? "bg-success" : "bg-secondary")">@(ex.IsPublished ? "منشورة رسمياً" : "قيد الرصد")</span></td>
                     <td>
@@ -271,10 +314,24 @@ else
     private ExamScheduleDto _newSchedule = new();
     private ExamDto? _publishTarget;
     private ExamDto? _deleteExamTarget;
+    private GradeImportPreviewDto? _gradePreview;
+    private string? _gradeImportError;
+    private bool _overwriteGrades;
+    private string? _gradeFileName;
     private ExamCommitteeDto? _deleteCommitteeTarget;
     private ExamScheduleDto? _deleteScheduleTarget;
     private int? _selectedExamId;
     private string? _studentCodeSearch;
+    private string? _examNameSearch;
+    private DateOnly? _examDateFilter;
+    private int? _examDeptFilter;
+    private int? _examYearFilter;
+    private List<DepartmentDto> _departments = new();
+    private IEnumerable<ExamDto> FilteredExams => _exams.Where(ex =>
+        (string.IsNullOrWhiteSpace(_examNameSearch) || $"{ex.ExamName} {ex.CourseCode} {ex.CourseName} {ex.ExamType} {ex.SectionNumber}".Contains(_examNameSearch.Trim(), StringComparison.OrdinalIgnoreCase)) &&
+        (!_examDeptFilter.HasValue || ex.DeptId == _examDeptFilter.Value) &&
+        (!_examYearFilter.HasValue || ex.AcademicYear == _examYearFilter.Value) &&
+        (!_examDateFilter.HasValue || ex.ExamDate == _examDateFilter.Value));
 
     protected override async Task OnInitializedAsync()
     {
@@ -282,6 +339,7 @@ else
         _terms = await AcademicService.GetTermsAsync();
         _staff = await AcademicService.GetAcademicStaffAsync();
         _rooms = await AcademicService.GetRoomsAsync();
+        _departments = await AcademicService.GetDepartmentsAsync();
         _students = (await StudentService.GetStudentsAsync(new StudentFilterQuery { Page = 1, PageSize = 500 })).Items.ToList();
         if (_terms.Count > 0) _newCommittee.TermId = _terms[0].TermId;
         await LoadAllAsync();
@@ -300,6 +358,48 @@ else
         _results = await ExamService.GetResultsAsync(_selectedExamId, _studentCodeSearch);
         _analytics = await ExamService.GetExamAnalyticsAsync(_selectedExamId);
         _resultPage = 1;
+    }
+
+    private async Task OnExamChangedAsync()
+    {
+        _gradePreview = null;
+        _gradeImportError = null;
+        await LoadResultsAsync();
+    }
+
+    private void ResetExamFilters() { _examNameSearch = null; _examDateFilter = null; _examDeptFilter = null; _examYearFilter = null; }
+
+    private async Task PreviewGradeFileAsync(InputFileChangeEventArgs e)
+    {
+        _gradeImportError = null;
+        _gradePreview = null;
+        _overwriteGrades = false;
+        _gradeFileName = e.File.Name;
+        if (!_selectedExamId.HasValue) return;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(5 * 1024 * 1024);
+            _gradePreview = await ExamService.PreviewGradeImportAsync(_selectedExamId.Value, stream);
+        }
+        catch (Exception ex) { _gradeImportError = ex.Message; }
+    }
+
+    private async Task CommitGradeImportAsync()
+    {
+        if (_gradePreview is null) return;
+        try
+        {
+            var auth = await AuthProvider.GetAuthenticationStateAsync();
+            var user = auth.User;
+            var report = await ExamService.CommitGradeImportAsync(_gradePreview.ExamId, _gradeFileName ?? "grades.xlsx", _gradePreview.Rows, _overwriteGrades,
+                user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+                user.FindFirst("FullName")?.Value ?? user.Identity?.Name);
+            ToastSvc.ShowSuccess($"تم حفظ دفعة الاستيراد رقم {report.GradeImportBatchId}: جديد {report.SuccessfulRows}، تحديث {report.UpdatedRows}، متجاوز {report.SkippedRows}، غير صالح {report.FailedRows}.");
+            _gradePreview = null;
+            _gradeImportError = null;
+            await LoadResultsAsync();
+        }
+        catch (Exception ex) { _gradeImportError = ex.Message; }
     }
 
     private async Task SaveMarkAsync()
@@ -333,7 +433,7 @@ else
     private void EditExam(ExamDto ex) => _newExam = new ExamDto
     {
         ExamId = ex.ExamId, SectionId = ex.SectionId, CommitteeId = ex.CommitteeId,
-        ExamType = ex.ExamType, MaxMark = ex.MaxMark, ExamDate = ex.ExamDate
+                ExamName = ex.ExamName, ExamType = ex.ExamType, MaxMark = ex.MaxMark, ExamDate = ex.ExamDate
     };
     private void ResetExamForm() => _newExam = new() { ExamType = "Final", MaxMark = 100 };
 

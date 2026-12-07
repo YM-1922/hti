@@ -1,0 +1,37 @@
+2026-12-08 00:55:19.690 +02:00 [WRN] No XML encryptor configured. Key {1aadb3a1-68c8-44ca-934c-5bf9b991f4d6} may be persisted to storage in unencrypted form.
+2026-12-08 00:55:20.024 +02:00 [INF] Now listening on: http://localhost:5150
+2026-12-08 00:55:20.026 +02:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-08 00:55:20.027 +02:00 [INF] Hosting environment: Development
+2026-12-08 00:55:20.028 +02:00 [INF] Content root path: D:\hti\src\InstituteManagement.Web
+2026-12-08 00:59:05.955 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+Microsoft.AspNetCore.Http.BadHttpRequestException: Failed to bind parameter "Nullable<int> sectionId" from "".
+   at lambda_method342(Closure, Object, HttpContext)
+   at Microsoft.AspNetCore.Routing.EndpointMiddleware.Invoke(HttpContext httpContext)
+   at Microsoft.AspNetCore.Antiforgery.Internal.AntiforgeryMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Program.<>c.<<<Main>$>b__0_1>d.MoveNext() in D:\hti\src\InstituteManagement.Web\Program.cs:line 117
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddlewareImpl.Invoke(HttpContext context)
+2026-12-08 00:59:09.570 +02:00 [ERR] An unhandled exception has occurred while executing the request.
+Microsoft.AspNetCore.Http.BadHttpRequestException: Failed to bind parameter "Nullable<int> sectionId" from "".
+   at lambda_method343(Closure, Object, HttpContext)
+   at Microsoft.AspNetCore.Routing.EndpointMiddleware.Invoke(HttpContext httpContext)
+   at Microsoft.AspNetCore.Antiforgery.Internal.AntiforgeryMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Program.<>c.<<<Main>$>b__0_1>d.MoveNext() in D:\hti\src\InstituteManagement.Web\Program.cs:line 117
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddlewareImpl.Invoke(HttpContext context)
+2026-12-08 00:59:30.462 +02:00 [WRN] Unhandled exception rendering component: The given key 'PublicSite.HeroTitle' was not present in the dictionary.
+System.Collections.Generic.KeyNotFoundException: The given key 'PublicSite.HeroTitle' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at InstituteManagement.Web.Components.Pages.Admin.PublicContent.BuildRenderTree(RenderTreeBuilder __builder) in D:\hti\src\InstituteManagement.Web\Components\Pages\Admin\PublicContent.razor:line 19
+   at Microsoft.AspNetCore.Components.Rendering.ComponentState.RenderIntoBatch(RenderBatchBuilder batchBuilder, RenderFragment renderFragment, Exception& renderFragmentException)
+2026-12-08 00:59:30.475 +02:00 [ERR] Unhandled exception in circuit 'MuZiHx7op1QcEoplxxlYqaHX_tZNJb6FHhYljCwbpF8'.
+System.Collections.Generic.KeyNotFoundException: The given key 'PublicSite.HeroTitle' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at InstituteManagement.Web.Components.Pages.Admin.PublicContent.BuildRenderTree(RenderTreeBuilder __builder) in D:\hti\src\InstituteManagement.Web\Components\Pages\Admin\PublicContent.razor:line 19
+   at Microsoft.AspNetCore.Components.Rendering.ComponentState.RenderIntoBatch(RenderBatchBuilder batchBuilder, RenderFragment renderFragment, Exception& renderFragmentException)

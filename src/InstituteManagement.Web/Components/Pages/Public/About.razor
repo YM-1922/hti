@@ -1,0 +1,19 @@
+@page "/about"
+@layout PublicLayout
+@inject PublicSiteService Site
+
+<PageTitle>عن المعهد | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+<section class="public-page-hero"><div class="public-container"><div><h1>عن المعهد</h1><p>معلومات تعريفية تُدار وتُحدّث من إدارة الموقع.</p></div><i class="bi bi-building fs-1 opacity-50"></i></div></section>
+<section class="public-page-body"><div class="public-container">
+    <article class="public-card mb-4"><span class="public-kicker" style="color:#8a6a29">نبذة تعريفية</span><h2 class="public-page-title mt-2">المعهد العالي التكنولوجي ببني سويف</h2><p class="public-copy mt-3">@Value("PublicSite.AboutSummary", "لم تُضف نبذة تعريفية بعد. يمكن لإدارة الموقع إضافة محتوى موثق من صفحة إدارة المحتوى.")</p>@if (!string.IsNullOrWhiteSpace(Value("PublicSite.History", ""))) { <h3 class="mt-4">لمحة تاريخية</h3><p class="public-copy">@Value("PublicSite.History", "")</p> }</article>
+    <div class="public-grid">
+        <article class="public-card"><div class="public-card-icon"><i class="bi bi-eye"></i></div><h3>الرؤية</h3><p>@Value("PublicSite.Vision", "لم تُضف الرؤية بعد.")</p></article>
+        <article class="public-card"><div class="public-card-icon"><i class="bi bi-compass"></i></div><h3>الرسالة</h3><p>@Value("PublicSite.Mission", "لم تُضف الرسالة بعد.")</p></article>
+        <article class="public-card"><div class="public-card-icon"><i class="bi bi-bullseye"></i></div><h3>الأهداف والقيم</h3><h4 class="h6 mt-3">الأهداف</h4><p>@Value("PublicSite.Objectives", "لم تُضف الأهداف بعد.")</p><h4 class="h6 mt-3">القيم</h4><p>@Value("PublicSite.Values", "لم تُضف القيم بعد.")</p></article>
+    </div>
+</div></section>
+@code {
+    private Dictionary<string, string> _content = new();
+    private string Value(string key, string fallback) => _content.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : fallback;
+    protected override async Task OnInitializedAsync() { try { _content = await Site.GetContentAsync(); } catch { } }
+}

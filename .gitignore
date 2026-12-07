@@ -1,0 +1,6 @@
+/App_Data/DataProtection-Keys/
+**/bin/
+**/obj/
+/_phaseA_build/
+/_phaseA_keys/
+/logs/

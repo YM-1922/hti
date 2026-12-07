@@ -1,4 +1,4 @@
-@page "/"
+@page "/dashboard"
 @attribute [Authorize]
 @inject IDashboardService DashboardService
 @inject IAcademicService AcademicService
@@ -444,7 +444,7 @@ else if (_data is not null)
         new("/laboratories", "bi-cpu-fill", "bg-info-subtle text-info", "المعامل والتجهيزات", "الأجهزة المخبرية وطلبات الصيانة"),
         new("/it-department", "bi-hdd-network-fill", "bg-secondary-subtle text-secondary", "تكنولوجيا المعلومات", "تذاكر الدعم الفني والأصول التقنية"),
         new("/cafeteria", "bi-cup-hot-fill", "bg-warning-subtle text-warning", "الكافتيريا", "الفروع وقائمة المنتجات والأسعار"),
-        new("/admin-operations", "bi-building-gear", "bg-info-subtle text-info", "الشئون الإدارية والخدمات", "الموظفون والنظافة وشئون الخريجين"),
+        new("/admin-operations", "bi-building-gear", "bg-info-subtle text-info", "الأمين العام", "الموظفون والنظافة وشئون الخريجين"),
         new("/reports", "bi-file-earmark-bar-graph-fill", "bg-success-subtle text-success", "التقارير والتحليلات", "تقارير Excel وPDF ومؤشرات الأداء")
     };
 

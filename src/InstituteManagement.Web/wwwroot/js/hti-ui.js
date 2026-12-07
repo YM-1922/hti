@@ -23,7 +23,7 @@ window.htiUi = {
     getPreferences: function () {
         try {
             return {
-                lang: localStorage.getItem('hti_lang') || 'ar',
+                lang: 'ar',
                 isDark: localStorage.getItem('hti_theme') === 'dark'
             };
         } catch (e) {

@@ -89,6 +89,71 @@ public class ExportService : IExportService
         return ms.ToArray();
     }
 
+    public byte[] ExportExpensesToExcel(IEnumerable<InstituteExpenseDto> expenses)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("المصروفات");
+        ws.RightToLeft = true;
+        var headers = new[] { "رقم المعاملة", "الوصف", "البند", "المبلغ", "التاريخ", "طريقة الدفع", "المسؤول", "المستفيد", "الحالة", "ملاحظات" };
+        for (var i = 0; i < headers.Length; i++)
+        {
+            ws.Cell(1, i + 1).Value = headers[i];
+            ws.Cell(1, i + 1).Style.Font.Bold = true;
+            ws.Cell(1, i + 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#0f766e");
+            ws.Cell(1, i + 1).Style.Font.FontColor = XLColor.White;
+        }
+        var row = 2;
+        foreach (var item in expenses)
+        {
+            ws.Cell(row, 1).Value = item.TransactionNumber;
+            ws.Cell(row, 2).Value = item.Description;
+            ws.Cell(row, 3).Value = item.CategoryName;
+            ws.Cell(row, 4).Value = item.Amount;
+            ws.Cell(row, 5).Value = item.ExpenseDate.ToString("yyyy-MM-dd");
+            ws.Cell(row, 6).Value = item.PaymentMethod;
+            ws.Cell(row, 7).Value = item.ResponsibleName ?? item.ResponsibleUserId ?? "";
+            ws.Cell(row, 8).Value = item.Beneficiary ?? "";
+            ws.Cell(row, 9).Value = item.Status;
+            ws.Cell(row, 10).Value = item.Notes ?? "";
+            row++;
+        }
+        ws.Columns().AdjustToContents();
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    public byte[] ExportGradeImportBatchToExcel(IEnumerable<GradeImportBatchRowDto> rows)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("نتيجة الاستيراد");
+        ws.RightToLeft = true;
+        var headers = new[] { "رقم الصف", "كود الطالب", "اسم الطالب", "الدرجة العملية", "الدرجة النظرية", "الحالة", "سبب النتيجة" };
+        for (var i = 0; i < headers.Length; i++)
+        {
+            ws.Cell(1, i + 1).Value = headers[i];
+            ws.Cell(1, i + 1).Style.Font.Bold = true;
+            ws.Cell(1, i + 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#0f766e");
+            ws.Cell(1, i + 1).Style.Font.FontColor = XLColor.White;
+        }
+        var row = 2;
+        foreach (var item in rows)
+        {
+            ws.Cell(row, 1).Value = item.RowNumber;
+            ws.Cell(row, 2).Value = item.StudentCode;
+            ws.Cell(row, 3).Value = item.StudentName ?? "";
+            if (item.PracticalMark.HasValue) ws.Cell(row, 4).Value = item.PracticalMark.Value;
+            if (item.TheoreticalMark.HasValue) ws.Cell(row, 5).Value = item.TheoreticalMark.Value;
+            ws.Cell(row, 6).Value = item.Status;
+            ws.Cell(row, 7).Value = item.ErrorDetails ?? "";
+            row++;
+        }
+        ws.Columns().AdjustToContents();
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
     public byte[] ExportExamResultsToExcel(IEnumerable<ExamResultEntryDto> results)
     {
         using var wb = new XLWorkbook();

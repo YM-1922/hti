@@ -1,0 +1,14 @@
+@page "/departments"
+@layout PublicLayout
+@inject PublicSiteService Site
+
+<PageTitle>الأقسام العلمية | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+<section class="public-page-hero"><div class="public-container"><div><h1>الأقسام العلمية</h1><p>الأقسام النشطة المسجلة في النظام الأكاديمي.</p></div><i class="bi bi-diagram-3 fs-1 opacity-50"></i></div></section>
+<section class="public-page-body"><div class="public-container">
+    @if (_departments.Count == 0) { <div class="public-empty">لا توجد بيانات أقسام متاحة حالياً. يمكن لإدارة الشؤون الأكاديمية استكمال وصف الأقسام من النظام الداخلي.</div> }
+    else { <div class="public-grid">@foreach (var department in _departments) { <article class="public-card"><div class="public-card-icon"><i class="bi bi-mortarboard"></i></div><h2 class="h5 fw-bold">@department.Name</h2>@if (!string.IsNullOrWhiteSpace(department.EnglishName)) { <div class="text-muted small mb-2" dir="ltr">@department.EnglishName</div> }<p>@(string.IsNullOrWhiteSpace(department.Description) ? "لم تُضف نبذة عامة لهذا القسم بعد." : department.Description)</p></article> }</div> }
+</div></section>
+@code {
+    private List<PublicDepartment> _departments = new();
+    protected override async Task OnInitializedAsync() { try { _departments = await Site.GetDepartmentsAsync(); } catch { } }
+}

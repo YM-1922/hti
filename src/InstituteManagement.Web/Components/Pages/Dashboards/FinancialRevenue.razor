@@ -1,0 +1,68 @@
+@page "/financial-revenue"
+@attribute [Authorize(Policy = AppPolicies.FinancialAffairsAccess)]
+@inject IFinanceService FinanceService
+@inject AuthenticationStateProvider AuthProvider
+@inject ToastService ToastSvc
+
+<PageTitle>الإيرادات الأخرى | الشؤون المالية</PageTitle>
+<PageHeader Title="إيرادات المعهد الأخرى" Description="سجل مستقل لإيرادات المعهد غير الطلابية، دون تكرار دفعات الطلاب." Icon="bi-cash-coin" Breadcrumbs="@(new() { new("الشؤون المالية", "/financial-affairs"), new("الإيرادات الأخرى") })">
+    <Actions><a class="btn btn-outline-primary btn-sm" href="/financial-reports"><i class="bi bi-graph-up me-1"></i>التقرير المالي الموحد</a><a class="btn btn-outline-warning btn-sm" href="/financial-expenses"><i class="bi bi-wallet me-1"></i>المصروفات</a></Actions>
+</PageHeader>
+
+<div class="row g-3 mb-3"><div class="col-md-4"><StatCard Title="الإيرادات المطابقة" Value="@($"{_transactions.Where(x => x.Status == "Paid").Sum(x => x.Amount):N2} ج.م")" Icon="bi-cash-stack" IconBgClass="bg-success-subtle text-success" /></div><div class="col-md-4"><StatCard Title="المعاملات" Value="@_transactions.Count.ToString()" Icon="bi-receipt" /></div><div class="col-md-4"><StatCard Title="التصنيفات النشطة" Value="@_categories.Count(x => x.IsActive).ToString()" Icon="bi-tags" /></div></div>
+
+<div class="hti-card p-3 mb-3"><div class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label small">بحث</label><input class="form-control form-control-sm" @bind="_search" placeholder="رقم المعاملة أو الوصف أو الدافع" /></div>
+    <div class="col-md-2"><label class="form-label small">التصنيف</label><select class="form-select form-select-sm" @bind="_categoryId"><option value="">الكل</option>@foreach (var c in _categories) { <option value="@c.OtherRevenueCategoryId">@c.Name</option> }</select></div>
+    <div class="col-md-2"><label class="form-label small">من</label><input class="form-control form-control-sm" type="date" @bind="_fromDate" /></div>
+    <div class="col-md-2"><label class="form-label small">إلى</label><input class="form-control form-control-sm" type="date" @bind="_toDate" /></div>
+    <div class="col-md-2"><button class="btn btn-primary btn-sm w-100" @onclick="LoadAsync">تطبيق</button></div>
+</div></div>
+
+<DataTable TItem="OtherRevenueTransactionDto" Items="_transactions" IsLoading="_loading" EmptyTitle="لا توجد إيرادات مسجلة">
+    <HeaderTemplate><th>رقم المعاملة</th><th>الوصف</th><th>التصنيف</th><th>الدافع/المرجع</th><th>الطريقة</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+    <RowTemplate Context="item">
+        <td class="fw-bold">@item.TransactionNumber</td><td>@item.Description</td><td>@item.CategoryName</td><td>@(item.PayerName ?? "-")<div class="small text-muted">@(item.ReferenceNumber ?? "-")</div></td><td>@item.PaymentMethod</td><td class="fw-bold text-success">@item.Amount.ToString("N2") ج.م</td><td>@item.TransactionDate.ToString("yyyy/MM/dd")</td><td><span class="badge @(item.Status == "Paid" ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">@(item.Status == "Paid" ? "مسجل" : "ملغى")</span></td>
+        <td><div class="btn-group btn-group-sm"><button class="btn btn-outline-primary" disabled="@(item.Status == "Cancelled")" @onclick="() => Edit(item)">تعديل</button><button class="btn btn-outline-danger" disabled="@(item.Status == "Cancelled")" @onclick="() => _cancelTarget = item">إلغاء</button></div></td>
+    </RowTemplate>
+</DataTable>
+
+<div class="hti-card p-3 mt-4"><h2 class="h6 fw-bold">تصنيفات الإيراد</h2><div class="row g-2 align-items-end mb-2"><div class="col-md-5"><label class="form-label small">اسم تصنيف جديد</label><input class="form-control form-control-sm" maxlength="120" @bind="_newCategory.Name" /></div><div class="col-md-2"><button class="btn btn-outline-primary btn-sm w-100" @onclick="SaveCategoryAsync">إضافة</button></div></div><div class="d-flex flex-wrap gap-2">@foreach (var c in _categories) { <button class="btn btn-sm @(c.IsActive ? "btn-outline-secondary" : "btn-outline-danger")" @onclick="() => ToggleCategoryAsync(c)">@c.Name · @(c.IsActive ? "نشط" : "موقوف")</button> }</div></div>
+
+<Modal IsOpen="_showForm" Title="@(_editing.OtherRevenueTransactionId == 0 ? "تسجيل إيراد" : "تعديل الإيراد")" SizeClass="modal-md" OnClose="() => _showForm = false">
+    <ChildContent>
+        <FormField Label="الوصف" Required="true"><input class="form-control" maxlength="300" @bind="_editing.Description" /></FormField>
+        <FormField Label="التصنيف" Required="true"><select class="form-select" @bind="_editing.CategoryId"><option value="0">اختر التصنيف</option>@foreach (var c in _categories.Where(x => x.IsActive)) { <option value="@c.OtherRevenueCategoryId">@c.Name</option> }</select></FormField>
+        <FormField Label="المبلغ" Required="true"><input class="form-control" type="number" min="0.01" step="0.01" @bind="_editing.Amount" /></FormField>
+        <FormField Label="تاريخ المعاملة" Required="true"><input class="form-control" type="date" @bind="_editing.TransactionDate" /></FormField>
+        <FormField Label="طريقة الدفع"><select class="form-select" @bind="_editing.PaymentMethod"><option value="Cash">نقداً</option><option value="BankTransfer">تحويل بنكي</option><option value="Card">بطاقة</option><option value="Cheque">شيك</option><option value="Other">أخرى</option></select></FormField>
+        <FormField Label="الدافع"><input class="form-control" maxlength="180" @bind="_editing.PayerName" /></FormField>
+        <FormField Label="رقم مرجعي"><input class="form-control" maxlength="100" @bind="_editing.ReferenceNumber" /></FormField>
+        @if (!string.IsNullOrWhiteSpace(_error)) { <div class="alert alert-danger">@_error</div> }
+    </ChildContent>
+    <Footer><button class="btn btn-secondary btn-sm" @onclick="() => _showForm = false">إلغاء</button><button class="btn btn-primary btn-sm" @onclick="SaveAsync">حفظ</button></Footer>
+</Modal>
+<ConfirmDialog IsOpen="_cancelTarget is not null" Title="إلغاء الإيراد" Message="سيتم إلغاء المعاملة مع حفظ سجلها وعدم حذفها. هل تريد المتابعة؟" ConfirmText="إلغاء المعاملة" OnConfirm="CancelAsync" OnCancel="() => _cancelTarget = null" />
+
+@code {
+    private List<OtherRevenueCategoryDto> _categories = new();
+    private List<OtherRevenueTransactionDto> _transactions = new();
+    private OtherRevenueTransactionDto _editing = new();
+    private OtherRevenueCategoryDto _newCategory = new();
+    private OtherRevenueTransactionDto? _cancelTarget;
+    private int? _categoryId;
+    private DateOnly? _fromDate, _toDate;
+    private string? _search, _error;
+    private bool _loading = true, _showForm;
+
+    protected override async Task OnInitializedAsync() { _categories = await FinanceService.GetOtherRevenueCategoriesAsync(); await LoadAsync(); }
+    private async Task LoadAsync() { _loading = true; try { _transactions = await FinanceService.GetOtherRevenueAsync(_search, _categoryId, _fromDate, _toDate); } catch { ToastSvc.ShowError("تعذر تحميل الإيرادات."); } finally { _loading = false; } }
+    private void New() { _editing = new(); _error = null; _showForm = true; }
+    private void Edit(OtherRevenueTransactionDto item) { _editing = new() { OtherRevenueTransactionId = item.OtherRevenueTransactionId, TransactionNumber = item.TransactionNumber, Description = item.Description, Amount = item.Amount, CategoryId = item.CategoryId, TransactionDate = item.TransactionDate, PaymentMethod = item.PaymentMethod, PayerName = item.PayerName, ReferenceNumber = item.ReferenceNumber, Status = item.Status }; _error = null; _showForm = true; }
+    private async Task SaveAsync() { try { await FinanceService.SaveOtherRevenueAsync(_editing, await UserIdAsync(), await UserNameAsync()); _showForm = false; ToastSvc.ShowSuccess("تم حفظ الإيراد وسجل التدقيق."); await LoadAsync(); } catch (Exception ex) { _error = ex.Message; } }
+    private async Task SaveCategoryAsync() { try { if (string.IsNullOrWhiteSpace(_newCategory.Name)) return; await FinanceService.SaveOtherRevenueCategoryAsync(_newCategory, await UserIdAsync(), await UserNameAsync()); _newCategory = new(); _categories = await FinanceService.GetOtherRevenueCategoriesAsync(); } catch (Exception ex) { ToastSvc.ShowError(ex.Message); } }
+    private async Task ToggleCategoryAsync(OtherRevenueCategoryDto c) { try { await FinanceService.SaveOtherRevenueCategoryAsync(new() { OtherRevenueCategoryId = c.OtherRevenueCategoryId, Name = c.Name, IsActive = !c.IsActive }, await UserIdAsync(), await UserNameAsync()); _categories = await FinanceService.GetOtherRevenueCategoriesAsync(); } catch (Exception ex) { ToastSvc.ShowError(ex.Message); } }
+    private async Task CancelAsync() { if (_cancelTarget is null) return; try { await FinanceService.CancelOtherRevenueAsync(_cancelTarget.OtherRevenueTransactionId, await UserIdAsync(), await UserNameAsync()); ToastSvc.ShowSuccess("أُلغيت المعاملة مع حفظ سجلها."); } catch (Exception ex) { ToastSvc.ShowError(ex.Message); } finally { _cancelTarget = null; await LoadAsync(); } }
+    private async Task<string?> UserIdAsync() { var u = (await AuthProvider.GetAuthenticationStateAsync()).User; return u.FindFirst(ClaimTypes.NameIdentifier)?.Value; }
+    private async Task<string?> UserNameAsync() { var u = (await AuthProvider.GetAuthenticationStateAsync()).User; return u.FindFirst("FullName")?.Value ?? u.Identity?.Name; }
+}

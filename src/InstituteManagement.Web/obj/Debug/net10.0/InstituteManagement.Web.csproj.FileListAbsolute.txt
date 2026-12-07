@@ -211,9 +211,7 @@ D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\scopedcss\Components\Layout
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\scopedcss\bundle\InstituteManagement.Web.styles.css
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\scopedcss\projectbundle\InstituteManagement.Web.bundle.scp.css
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\dv0rddp26t-{0}-0nl99pglvh-0nl99pglvh.gz
-D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\o3vhvi0i7o-{0}-1yi6hytnoo-1yi6hytnoo.gz
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\ykmpmkatar-{0}-7u4to5z8q1-7u4to5z8q1.gz
-D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\al8qxg1ho8-{0}-85rqrxz3tp-85rqrxz3tp.gz
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\gkypxx31u4-{0}-26f9b7qkas-26f9b7qkas.gz
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\n5ftsvmi38-{0}-bqjiyaj88i-bqjiyaj88i.gz
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\uvbqsyx4wi-{0}-c2jlpeoesf-c2jlpeoesf.gz
@@ -275,3 +273,6 @@ D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\refint\InstituteManagement.
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\InstituteManagement.Web.pdb
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\InstituteManagement.Web.genruntimeconfig.cache
 D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\ref\InstituteManagement.Web.dll
+D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\o3vhvi0i7o-{0}-44t6y5rg3j-44t6y5rg3j.gz
+D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\zrlr517cc5-{0}-s172f8nhpb-s172f8nhpb.gz
+D:\hti\src\InstituteManagement.Web\obj\Debug\net10.0\compressed\al8qxg1ho8-{0}-o997ynp7hq-o997ynp7hq.gz

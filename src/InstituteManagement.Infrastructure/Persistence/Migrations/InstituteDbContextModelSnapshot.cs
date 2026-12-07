@@ -920,6 +920,11 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("Exam_Date");
 
+                    b.Property<string>("ExamName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Exam_Name");
+
                     b.Property<string>("ExamType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1004,6 +1009,30 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("Exam_Schedules", (string)null);
                 });
 
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.ExpenseCategory", b =>
+                {
+                    b.Property<int>("ExpenseCategoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ExpenseCategoryId"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("ExpenseCategoryId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Expense_Categories", (string)null);
+                });
+
             modelBuilder.Entity("InstituteManagement.Domain.Entities.FinancialAffairs", b =>
                 {
                     b.Property<int>("FinancialId")
@@ -1083,6 +1112,110 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("General_Administration", (string)null);
                 });
 
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.GradeImportBatch", b =>
+                {
+                    b.Property<int>("GradeImportBatchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GradeImportBatchId"));
+
+                    b.Property<int>("ExamId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FailedRows")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<int>("SkippedRows")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("SuccessfulRows")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalRows")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UpdatedRows")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("GradeImportBatchId");
+
+                    b.HasIndex("ExamId", "UploadedAt");
+
+                    b.ToTable("Grade_Import_Batches", (string)null);
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.GradeImportBatchRow", b =>
+                {
+                    b.Property<int>("GradeImportBatchRowId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GradeImportBatchRowId"));
+
+                    b.Property<string>("ErrorDetails")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("GradeImportBatchId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PracticalMark")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
+                    b.Property<int>("RowNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("StudentCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StudentResultId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("TheoreticalMark")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
+                    b.HasKey("GradeImportBatchRowId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("StudentResultId");
+
+                    b.HasIndex("GradeImportBatchId", "RowNumber")
+                        .IsUnique();
+
+                    b.ToTable("Grade_Import_Batch_Rows", (string)null);
+                });
+
             modelBuilder.Entity("InstituteManagement.Domain.Entities.Institute", b =>
                 {
                     b.Property<int>("InstituteId")
@@ -1135,6 +1268,85 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                     b.HasKey("InstituteId");
 
                     b.ToTable("Institute", (string)null);
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.InstituteExpense", b =>
+                {
+                    b.Property<int>("ExpenseId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ExpenseId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("AttachmentPath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Beneficiary")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("ExpenseCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ExpenseDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("ResponsibleUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TransactionNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ExpenseId");
+
+                    b.HasIndex("ExpenseCategoryId");
+
+                    b.HasIndex("TransactionNumber")
+                        .IsUnique();
+
+                    b.HasIndex("ExpenseDate", "ExpenseCategoryId");
+
+                    b.ToTable("Institute_Expenses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InstituteExpenses_Amount", "[Amount] > 0");
+                        });
                 });
 
             modelBuilder.Entity("InstituteManagement.Domain.Entities.ItAsset", b =>
@@ -1343,6 +1555,112 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("Maintenance_Requests", (string)null);
                 });
 
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.ManagedFile", b =>
+                {
+                    b.Property<Guid>("ManagedFileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Managed_File_ID");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Created_At");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("Is_Deleted");
+
+                    b.Property<string>("OwnerUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("UploadedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("UploadedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("ManagedFileId");
+
+                    b.HasIndex("Category", "IsDeleted", "CreatedAt");
+
+                    b.HasIndex("OwnerUserId", "IsDeleted", "CreatedAt");
+
+                    b.ToTable("Managed_Files", (string)null);
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.ManagedFileVersion", b =>
+                {
+                    b.Property<Guid>("ManagedFileVersionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Managed_File_Version_ID");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("ManagedFileId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Managed_File_ID");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoragePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Uploaded_At");
+
+                    b.Property<string>("UploadedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("ManagedFileVersionId");
+
+                    b.HasIndex("ManagedFileId", "VersionNumber")
+                        .IsUnique();
+
+                    b.ToTable("Managed_File_Versions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ManagedFileVersions_Size", "[SizeBytes] > 0");
+                        });
+                });
+
             modelBuilder.Entity("InstituteManagement.Domain.Entities.MarketingCampaign", b =>
                 {
                     b.Property<int>("CampaignId")
@@ -1391,6 +1709,106 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                     b.HasKey("CampaignId");
 
                     b.ToTable("Marketing_Campaigns", (string)null);
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.OtherRevenueCategory", b =>
+                {
+                    b.Property<int>("OtherRevenueCategoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("Other_Revenue_Category_ID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("OtherRevenueCategoryId"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("OtherRevenueCategoryId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Other_Revenue_Categories", (string)null);
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.OtherRevenueTransaction", b =>
+                {
+                    b.Property<int>("OtherRevenueTransactionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("Other_Revenue_Transaction_ID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("OtherRevenueTransactionId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int")
+                        .HasColumnName("Category_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Created_At");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("PayerName")
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("ReferenceNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateOnly>("TransactionDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("TransactionNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Updated_At");
+
+                    b.HasKey("OtherRevenueTransactionId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("TransactionNumber")
+                        .IsUnique();
+
+                    b.HasIndex("TransactionDate", "CategoryId", "Status");
+
+                    b.ToTable("Other_Revenue_Transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OtherRevenue_Amount", "[Amount] > 0");
+                        });
                 });
 
             modelBuilder.Entity("InstituteManagement.Domain.Entities.Product", b =>
@@ -1485,6 +1903,102 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                     b.HasKey("AnnouncementId");
 
                     b.ToTable("Public_Announcements", (string)null);
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.PublicContactMessage", b =>
+                {
+                    b.Property<int>("PublicContactMessageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("Public_Contact_Message_ID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PublicContactMessageId"));
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<bool>("IsHandled")
+                        .HasColumnType("bit")
+                        .HasColumnName("Is_Handled");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Submitted_At");
+
+                    b.HasKey("PublicContactMessageId");
+
+                    b.HasIndex("IsHandled", "SubmittedAt");
+
+                    b.ToTable("Public_Contact_Messages", (string)null);
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.PublicFacultyProfile", b =>
+                {
+                    b.Property<int>("PublicFacultyProfileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("Public_Faculty_Profile_ID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PublicFacultyProfileId"));
+
+                    b.Property<string>("AcademicTitle")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Biography")
+                        .HasMaxLength(1200)
+                        .HasColumnType("nvarchar(1200)");
+
+                    b.Property<int?>("DeptId")
+                        .HasColumnType("int")
+                        .HasColumnName("Dept_ID");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("Display_Order");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit")
+                        .HasColumnName("Is_Published");
+
+                    b.Property<string>("Specialization")
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Updated_At");
+
+                    b.HasKey("PublicFacultyProfileId");
+
+                    b.HasIndex("DeptId");
+
+                    b.HasIndex("IsPublished", "DisplayOrder");
+
+                    b.ToTable("Public_Faculty_Profiles", (string)null);
                 });
 
             modelBuilder.Entity("InstituteManagement.Domain.Entities.Room", b =>
@@ -3072,6 +3586,53 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("Administration");
                 });
 
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.GradeImportBatch", b =>
+                {
+                    b.HasOne("InstituteManagement.Domain.Entities.ExamResult", "Exam")
+                        .WithMany("GradeImportBatches")
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Exam");
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.GradeImportBatchRow", b =>
+                {
+                    b.HasOne("InstituteManagement.Domain.Entities.GradeImportBatch", "Batch")
+                        .WithMany("Rows")
+                        .HasForeignKey("GradeImportBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("InstituteManagement.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("InstituteManagement.Domain.Entities.StudentResult", "StudentResult")
+                        .WithMany()
+                        .HasForeignKey("StudentResultId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("StudentResult");
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.InstituteExpense", b =>
+                {
+                    b.HasOne("InstituteManagement.Domain.Entities.ExpenseCategory", "Category")
+                        .WithMany("Expenses")
+                        .HasForeignKey("ExpenseCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("InstituteManagement.Domain.Entities.ItAsset", b =>
                 {
                     b.HasOne("InstituteManagement.Domain.Entities.ItDepartment", "ItDepartment")
@@ -3139,6 +3700,28 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("Room");
                 });
 
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.ManagedFileVersion", b =>
+                {
+                    b.HasOne("InstituteManagement.Domain.Entities.ManagedFile", "File")
+                        .WithMany("Versions")
+                        .HasForeignKey("ManagedFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("File");
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.OtherRevenueTransaction", b =>
+                {
+                    b.HasOne("InstituteManagement.Domain.Entities.OtherRevenueCategory", "Category")
+                        .WithMany("Transactions")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("InstituteManagement.Domain.Entities.Product", b =>
                 {
                     b.HasOne("InstituteManagement.Domain.Entities.Cafeteria", "Cafeteria")
@@ -3148,6 +3731,16 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Cafeteria");
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.PublicFacultyProfile", b =>
+                {
+                    b.HasOne("InstituteManagement.Domain.Entities.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DeptId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Department");
                 });
 
             modelBuilder.Entity("InstituteManagement.Domain.Entities.Room", b =>
@@ -3531,14 +4124,26 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("InstituteManagement.Domain.Entities.ExamResult", b =>
                 {
+                    b.Navigation("GradeImportBatches");
+
                     b.Navigation("Schedules");
 
                     b.Navigation("StudentResults");
                 });
 
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.ExpenseCategory", b =>
+                {
+                    b.Navigation("Expenses");
+                });
+
             modelBuilder.Entity("InstituteManagement.Domain.Entities.FinancialAffairs", b =>
                 {
                     b.Navigation("StudentPayments");
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.GradeImportBatch", b =>
+                {
+                    b.Navigation("Rows");
                 });
 
             modelBuilder.Entity("InstituteManagement.Domain.Entities.Institute", b =>
@@ -3575,6 +4180,16 @@ namespace InstituteManagement.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("InstituteManagement.Domain.Entities.Library", b =>
                 {
                     b.Navigation("Books");
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.ManagedFile", b =>
+                {
+                    b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("InstituteManagement.Domain.Entities.OtherRevenueCategory", b =>
+                {
+                    b.Navigation("Transactions");
                 });
 
             modelBuilder.Entity("InstituteManagement.Domain.Entities.Room", b =>

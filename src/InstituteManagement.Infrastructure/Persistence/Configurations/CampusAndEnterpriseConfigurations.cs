@@ -350,3 +350,40 @@ public class SystemSettingConfiguration : IEntityTypeConfiguration<SystemSetting
         builder.HasIndex(x => x.SettingKey).IsUnique();
     }
 }
+
+public class PublicFacultyProfileConfiguration : IEntityTypeConfiguration<PublicFacultyProfile>
+{
+    public void Configure(EntityTypeBuilder<PublicFacultyProfile> builder)
+    {
+        builder.ToTable("Public_Faculty_Profiles");
+        builder.HasKey(x => x.PublicFacultyProfileId);
+        builder.Property(x => x.PublicFacultyProfileId).HasColumnName("Public_Faculty_Profile_ID");
+        builder.Property(x => x.DeptId).HasColumnName("Dept_ID");
+        builder.Property(x => x.FullName).HasMaxLength(150).IsRequired();
+        builder.Property(x => x.AcademicTitle).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.Specialization).HasMaxLength(180);
+        builder.Property(x => x.Biography).HasMaxLength(1200);
+        builder.Property(x => x.IsPublished).HasColumnName("Is_Published");
+        builder.Property(x => x.DisplayOrder).HasColumnName("Display_Order");
+        builder.Property(x => x.UpdatedAt).HasColumnName("Updated_At");
+        builder.HasIndex(x => new { x.IsPublished, x.DisplayOrder });
+        builder.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DeptId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+public class PublicContactMessageConfiguration : IEntityTypeConfiguration<PublicContactMessage>
+{
+    public void Configure(EntityTypeBuilder<PublicContactMessage> builder)
+    {
+        builder.ToTable("Public_Contact_Messages");
+        builder.HasKey(x => x.PublicContactMessageId);
+        builder.Property(x => x.PublicContactMessageId).HasColumnName("Public_Contact_Message_ID");
+        builder.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.Email).HasMaxLength(254).IsRequired();
+        builder.Property(x => x.Subject).HasMaxLength(180).IsRequired();
+        builder.Property(x => x.Message).HasMaxLength(4000).IsRequired();
+        builder.Property(x => x.SubmittedAt).HasColumnName("Submitted_At");
+        builder.Property(x => x.IsHandled).HasColumnName("Is_Handled");
+        builder.HasIndex(x => new { x.IsHandled, x.SubmittedAt });
+    }
+}

@@ -12,10 +12,29 @@ using Microsoft.Extensions.DependencyInjection;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 Console.WriteLine("=== HTI Beni Suef Enterprise Verification Suite ===");
 
+if (!string.Equals(Environment.GetEnvironmentVariable("HTI_ALLOW_DATABASE_MUTATION_TESTS"), "YES_I_UNDERSTAND", StringComparison.Ordinal))
+    throw new InvalidOperationException("Set HTI_ALLOW_DATABASE_MUTATION_TESTS=YES_I_UNDERSTAND only for an isolated test database.");
+
+var testConnectionString = Environment.GetEnvironmentVariable("HTI_TEST_DATABASE_CONNECTION");
+if (string.IsNullOrWhiteSpace(testConnectionString))
+    throw new InvalidOperationException("HTI_TEST_DATABASE_CONNECTION must point to a dedicated isolated test database.");
+
+var connectionParts = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = testConnectionString };
+var databaseName = connectionParts.ContainsKey("Initial Catalog") ? Convert.ToString(connectionParts["Initial Catalog"]) :
+    connectionParts.ContainsKey("Database") ? Convert.ToString(connectionParts["Database"]) : null;
+if (string.IsNullOrWhiteSpace(databaseName) ||
+    !(databaseName.EndsWith("_test", StringComparison.OrdinalIgnoreCase) || databaseName.EndsWith("-test", StringComparison.OrdinalIgnoreCase)))
+    throw new InvalidOperationException("The integration runner only accepts database names ending in _test or -test.");
+
+var seedPassword = Environment.GetEnvironmentVariable("HTI_TEST_SEED_PASSWORD");
+if (string.IsNullOrWhiteSpace(seedPassword) || seedPassword.Length < 12)
+    throw new InvalidOperationException("HTI_TEST_SEED_PASSWORD must be provided externally and be at least 12 characters.");
+
 var config = new ConfigurationBuilder()
     .AddInMemoryCollection(new Dictionary<string, string?>
     {
-        ["ConnectionStrings:DefaultConnection"] = "Server=.\\SQLEXPRESS;Database=InstituteManagementDB;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
+        ["ConnectionStrings:DefaultConnection"] = testConnectionString,
+        ["SeedAccounts:Password"] = seedPassword
     })
     .Build();
 
@@ -56,7 +75,7 @@ foreach (var role in AppRoles.AllRoles)
     if (!await roleMgr.RoleExistsAsync(role)) throw new Exception($"Missing role: {role}");
 }
 var adminUser = await userMgr.FindByEmailAsync("admin@hti.edu.eg") ?? throw new Exception("Missing admin@hti.edu.eg");
-if (!await userMgr.CheckPasswordAsync(adminUser, "Hti@2026!")) throw new Exception("Admin password check failed");
+if (!await userMgr.CheckPasswordAsync(adminUser, seedPassword)) throw new Exception("Admin password check failed.");
 Console.WriteLine("[PASS] ASP.NET Core Identity Roles & Default User Password Verification.");
 
 // 3. Verify Seeded Academic Departments & Staff

@@ -1,0 +1,94 @@
+@page "/"
+@layout PublicLayout
+@inject PublicSiteService Site
+
+<PageTitle>المعهد العالي التكنولوجي ببني سويف | الصفحة الرئيسية</PageTitle>
+
+<section class="public-hero">
+    <div class="public-hero-inner">
+        <div class="public-hero-copy">
+            <span class="public-kicker">الموقع الرسمي للمعهد</span>
+            <h1>@Value("PublicSite.HeroTitle", "المعهد العالي التكنولوجي ببني سويف")</h1>
+            <p>@Value("PublicSite.HeroText", "مرحباً بكم في الموقع الرسمي للمعهد. يمكنكم التعرف على الأقسام العلمية، ومتابعة الأخبار والإعلانات، والوصول إلى بوابات الخدمات.")</p>
+            <div class="public-hero-actions">
+                <a class="public-btn public-btn-gold" href="/departments">اكتشف الأقسام <i class="bi bi-arrow-left"></i></a>
+                <a class="public-btn public-btn-outline" href="/about">تعرف على المعهد</a>
+            </div>
+        </div>
+        <div class="public-hero-mark"><img src="/images/hti-logo.jpg" alt="شعار المعهد العالي التكنولوجي ببني سويف" /></div>
+    </div>
+</section>
+
+<section class="public-section">
+    <div class="public-container public-about-grid">
+        <div class="public-about-art" aria-hidden="true"><i class="bi bi-mortarboard"></i></div>
+        <div>
+            <span class="public-kicker" style="color:#8a6a29">نبذة عن المعهد</span>
+            <h2 class="public-page-title mt-2">معلومات عن المعهد وخدماته</h2>
+            <p class="public-copy mt-3">@Value("PublicSite.AboutSummary", "تُحدّث إدارة المعهد هذه النبذة من لوحة إدارة محتوى الموقع.")</p>
+            <a class="public-link" href="/about">اقرأ المزيد عن المعهد <i class="bi bi-arrow-left"></i></a>
+        </div>
+    </div>
+</section>
+
+<section class="public-section public-section-soft">
+    <div class="public-container">
+        <div class="public-section-head"><div><h2>الأقسام العلمية</h2><p>الأقسام المسجلة في النظام الأكاديمي للمعهد.</p></div><a class="public-link" href="/departments">جميع الأقسام <i class="bi bi-arrow-left"></i></a></div>
+        @if (_departments.Count == 0)
+        {
+            <div class="public-empty">لا توجد أقسام منشورة للعرض حالياً. تُدار بيانات الأقسام من النظام الأكاديمي.</div>
+        }
+        else
+        {
+            <div class="public-grid">
+                @foreach (var department in _departments.Take(3))
+                {
+                    <article class="public-card"><div class="public-card-icon"><i class="bi bi-diagram-3"></i></div><h3>@department.Name</h3><p>@(string.IsNullOrWhiteSpace(department.Description) ? "تُضاف نبذة القسم من إدارة الشؤون الأكاديمية." : department.Description)</p><a class="public-link d-inline-block mt-3" href="/departments">التعرف على الأقسام</a></article>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<section class="public-section">
+    <div class="public-container">
+        <div class="public-section-head"><div><h2>أعضاء هيئة التدريس</h2><p>الملفات الأكاديمية التي اعتمدت الإدارة نشرها.</p></div><a class="public-link" href="/faculty">عرض القائمة <i class="bi bi-arrow-left"></i></a></div>
+        @if (_faculty.Count == 0)
+        {
+            <div class="public-empty">لا توجد ملفات عامة معتمدة حالياً. لا تُعرض بيانات العاملين إلا بعد اعتماد ملف عام من إدارة الموقع.</div>
+        }
+        else
+        {
+            <div class="public-grid">@foreach (var person in _faculty.Take(3)) { <article class="public-card"><div class="public-faculty-avatar"><i class="bi bi-person-workspace"></i></div><h3>@person.Name</h3><p>@person.Title@if (!string.IsNullOrWhiteSpace(person.Department)) { <span> · @person.Department</span> }</p></article> }</div>
+        }
+    </div>
+</section>
+
+<section class="public-section public-section-soft">
+    <div class="public-container">
+        <div class="public-section-head"><div><h2>آخر الأخبار والإعلانات</h2><p>المحتوى الذي تم اعتماده للنشر العام.</p></div><a class="public-link" href="/news">كل الأخبار <i class="bi bi-arrow-left"></i></a></div>
+        @if (_news.Count == 0) { <div class="public-empty">لا توجد أخبار منشورة حالياً.</div> }
+        else { <div class="public-grid">@foreach (var item in _news.Take(3)) { <article class="public-card public-news-card"><span class="public-news-date">@item.PublishedAt.ToLocalTime().ToString("yyyy/MM/dd") · @item.Category</span><h3>@item.Title</h3><p>@Excerpt(item.Content)</p><a class="public-link" href="/news/@item.Id">قراءة التفاصيل <i class="bi bi-arrow-left"></i></a></article> }</div> }
+    </div>
+</section>
+
+<section class="public-section">
+    <div class="public-container public-cta"><div><h2>هل تبحث عن معلومة أو خدمة؟</h2><p>تصفح الموقع أو تواصل مع المعهد من خلال نموذج التواصل.</p></div><a class="public-btn public-btn-gold" href="/contact">تواصل معنا <i class="bi bi-arrow-left"></i></a></div>
+</section>
+
+@code {
+    private Dictionary<string, string> _content = new();
+    private List<PublicDepartment> _departments = new();
+    private List<PublicFaculty> _faculty = new();
+    private List<PublicNews> _news = new();
+    private string Value(string key, string fallback) => _content.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : fallback;
+    private static string Excerpt(string value) => value.Length > 155 ? value[..155] + "…" : value;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _content = await Site.GetContentAsync(); } catch { }
+        try { _departments = await Site.GetDepartmentsAsync(); } catch { }
+        try { _faculty = await Site.GetFacultyAsync(); } catch { }
+        try { _news = await Site.GetPublishedNewsAsync(6); } catch { }
+    }
+}

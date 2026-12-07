@@ -6,6 +6,7 @@
 @inject ToastService ToastSvc
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject ILogger<MainLayout> Logger
 
 <div class="hti-shell @(_sidebarCollapsed ? "sidebar-collapsed" : "")" dir="@UiState.Direction">
     <div class="hti-mobile-backdrop @(_sidebarOpen ? "show" : "")" @onclick="() => _sidebarOpen = false"></div>
@@ -29,7 +30,7 @@
                     <div class="fw-bold text-truncate" style="font-size: 1rem;">@_currentPageTitle</div>
                     <nav aria-label="breadcrumb" class="d-none d-sm-block">
                         <ol class="breadcrumb mb-0" style="font-size: 0.74rem;">
-                            <li class="breadcrumb-item"><a href="/" class="text-decoration-none">@UiState.T("الرئيسية", "Home")</a></li>
+                            <li class="breadcrumb-item"><a href="/dashboard" class="text-decoration-none">@UiState.T("لوحة الإدارة", "Dashboard")</a></li>
                             @if (_currentPageTitle != UiState.T("لوحة التحكم الرئيسية", "Main Dashboard"))
                             {
                                 <li class="breadcrumb-item active">@_currentPageTitle</li>
@@ -48,16 +49,12 @@
             </div>
 
             <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-sm btn-outline-secondary" @onclick="ToggleLanguageAsync" title="Switch Language">
-                    <i class="bi bi-translate me-1"></i>@(UiState.IsArabic ? "EN" : "عربي")
-                </button>
-
                 <button class="btn btn-sm btn-outline-secondary" @onclick="ToggleThemeAsync" title="Light/Dark Mode">
                     <i class="bi @(UiState.IsDarkMode ? "bi-sun-fill text-warning" : "bi-moon-stars-fill")"></i>
                 </button>
 
                 <div class="position-relative">
-                    <button class="btn btn-sm btn-outline-secondary position-relative" @onclick="ToggleNotifications" aria-label="Notifications">
+                    <button class="btn btn-sm btn-outline-secondary position-relative" @onclick="ToggleNotifications" aria-label="الإشعارات">
                         <i class="bi bi-bell-fill"></i>
                         @if (_unreadCount > 0)
                         {
@@ -77,7 +74,7 @@
                             </div>
                             @if (_notifications.Count == 0)
                             {
-                                <div class="text-muted small py-3 text-center">@UiState.T("لا توجد إشعارات حالياً", "No notifications")</div>
+                                <div class="text-muted small py-3 text-center">@(_notificationsUnavailable ? "تعذر تحميل الإشعارات حالياً" : UiState.T("لا توجد إشعارات حالياً", "No notifications"))</div>
                             }
                             else
                             {
@@ -129,6 +126,7 @@
                                 <li><hr class="dropdown-divider my-1" /></li>
                                 <li>
                                     <form method="post" action="/auth/logout" class="m-0">
+                                        <AntiforgeryToken />
                                         <button type="submit" class="dropdown-item rounded small text-danger fw-semibold">
                                             <i class="bi bi-box-arrow-right me-2"></i>@UiState.T("تسجيل الخروج", "Logout")
                                         </button>
@@ -166,6 +164,7 @@
     private string _currentPageTitle = "لوحة التحكم الرئيسية";
     private List<NotificationDto> _notifications = new();
     private int _unreadCount;
+    private bool _notificationsUnavailable;
 
     protected override async Task OnInitializedAsync()
     {
@@ -187,7 +186,7 @@
         var path = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].TrimEnd('/');
         _currentPageTitle = path.ToLowerInvariant() switch
         {
-            "/" => UiState.T("لوحة التحكم الرئيسية", "Main Dashboard"),
+            "/dashboard" => UiState.T("لوحة التحكم الرئيسية", "Main Dashboard"),
             "/dean" => UiState.T("لوحة عميد المعهد", "Dean Dashboard"),
             "/student-affairs" => UiState.T("إدارة شؤون الطلاب", "Student Affairs"),
             "/financial-affairs" => UiState.T("الشؤون المالية", "Financial Affairs"),
@@ -203,6 +202,7 @@
             "/it-department" => UiState.T("تكنولوجيا المعلومات", "IT Department"),
             "/cafeteria" => UiState.T("إدارة الكافتيريا", "Cafeteria"),
             "/reports" => UiState.T("التقارير والتحليلات", "Reports & Analytics"),
+            "/admin-operations" => "الأمين العام",
             "/student-portal" => UiState.T("بوابة الطالب", "Student Portal"),
             "/admin/users" => UiState.T("إدارة المستخدمين والصلاحيات", "Users & Roles"),
             "/admin/audit-logs" => UiState.T("سجل التدقيق", "Audit Logs"),
@@ -230,8 +230,19 @@
 
     private async Task RefreshNotificationsAsync()
     {
-        _notifications = await AdminService.GetNotificationsAsync(take: 12);
-        _unreadCount = _notifications.Count(n => !n.IsRead);
+        try
+        {
+            _notifications = await AdminService.GetNotificationsAsync(take: 12);
+            _unreadCount = _notifications.Count(n => !n.IsRead);
+            _notificationsUnavailable = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Notification list could not be loaded.");
+            _notifications = new();
+            _unreadCount = 0;
+            _notificationsUnavailable = true;
+        }
     }
 
     private async Task ToggleNotifications()
@@ -244,8 +255,16 @@
     {
         if (!n.IsRead)
         {
-            await AdminService.MarkNotificationReadAsync(n.NotificationId);
-            await RefreshNotificationsAsync();
+            try
+            {
+                await AdminService.MarkNotificationReadAsync(n.NotificationId);
+                await RefreshNotificationsAsync();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Notification {NotificationId} could not be marked as read.", n.NotificationId);
+                ToastSvc.ShowError("تعذر تحديث حالة الإشعار.");
+            }
         }
     }
 
@@ -255,12 +274,6 @@
         {
             Nav.NavigateTo($"/student-affairs?q={Uri.EscapeDataString(_quickSearch.Trim())}");
         }
-    }
-
-    private async Task ToggleLanguageAsync()
-    {
-        UiState.ToggleLanguage();
-        await JS.InvokeVoidAsync("htiUi.applyThemeAndDir", UiState.LangCode, UiState.Direction, UiState.IsDarkMode, true);
     }
 
     private async Task ToggleThemeAsync()
@@ -278,11 +291,10 @@
             try
             {
                 var prefs = await JS.InvokeAsync<UiPreferencesDto>("htiUi.getPreferences");
-                var wantArabic = !string.Equals(prefs.Lang, "en", StringComparison.OrdinalIgnoreCase);
-                var changed = UiState.IsArabic != wantArabic || UiState.IsDarkMode != prefs.IsDark;
+                var changed = !UiState.IsArabic || UiState.IsDarkMode != prefs.IsDark;
                 if (changed)
                 {
-                    if (UiState.IsArabic != wantArabic) UiState.SetLanguage(wantArabic);
+                    if (!UiState.IsArabic) UiState.SetLanguage(true);
                     if (UiState.IsDarkMode != prefs.IsDark) UiState.ToggleTheme();
                     await JS.InvokeVoidAsync("htiUi.applyThemeAndDir", UiState.LangCode, UiState.Direction, UiState.IsDarkMode, false);
                     StateHasChanged();

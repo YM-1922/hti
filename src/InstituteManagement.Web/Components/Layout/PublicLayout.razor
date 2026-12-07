@@ -1,0 +1,45 @@
+@inherits LayoutComponentBase
+
+<div class="public-site" dir="rtl">
+    <header class="public-header">
+        <div class="public-header-inner">
+            <a class="public-brand" href="/" aria-label="الصفحة الرئيسية للمعهد">
+                <img src="/images/hti-logo.jpg" alt="شعار المعهد العالي التكنولوجي ببني سويف" />
+                <span><strong>المعهد العالي التكنولوجي</strong><small>ببني سويف</small></span>
+            </a>
+            <button class="public-menu-toggle" type="button" aria-label="فتح القائمة" aria-expanded="@_menuOpen" @onclick="() => _menuOpen = !_menuOpen">
+                <i class="bi bi-list"></i>
+            </button>
+            <nav class="public-nav @(_menuOpen ? "is-open" : "")" aria-label="القائمة الرئيسية">
+                <a href="/" @onclick="CloseMenu">الرئيسية</a>
+                <a href="/about" @onclick="CloseMenu">عن المعهد</a>
+                <a href="/departments" @onclick="CloseMenu">الأقسام العلمية</a>
+                <a href="/faculty" @onclick="CloseMenu">أعضاء هيئة التدريس</a>
+                <a href="/news" @onclick="CloseMenu">الأخبار والإعلانات</a>
+                <a href="/contact" @onclick="CloseMenu">تواصل معنا</a>
+                <a class="public-login" href="/Account/Login">تسجيل الدخول <i class="bi bi-box-arrow-in-left"></i></a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main-content">@Body</main>
+
+    <footer class="public-footer">
+        <div class="public-container public-footer-grid">
+            <div>
+                <strong>المعهد العالي التكنولوجي ببني سويف</strong>
+                <p>الموقع الرسمي للمعهد. تُدار المعلومات المنشورة من خلال إدارة النظام.</p>
+            </div>
+            <div class="public-footer-links">
+                <a href="/about">عن المعهد</a><a href="/departments">الأقسام</a><a href="/news">الأخبار</a><a href="/contact">تواصل معنا</a>
+            </div>
+            <div class="public-footer-login"><a href="/Account/Login">بوابة الدخول للطلاب والعاملين</a></div>
+        </div>
+        <div class="public-container public-copyright">© @DateTime.Now.Year المعهد العالي التكنولوجي ببني سويف</div>
+    </footer>
+</div>
+
+@code {
+    private bool _menuOpen;
+    private void CloseMenu() => _menuOpen = false;
+}

@@ -22,8 +22,8 @@
             <i class="bi bi-file-earmark-pdf me-1"></i> تقرير PDF
         </a>
         <label class="btn btn-outline-primary btn-sm mb-0" style="cursor:pointer;">
-            <i class="bi bi-upload me-1"></i> استيراد Excel
-            <InputFile OnChange="ImportExcelAsync" accept=".xlsx" class="d-none" />
+            <i class="bi bi-upload me-1"></i> معاينة استيراد Excel
+            <InputFile OnChange="PreviewExcelAsync" accept=".xlsx" class="d-none" />
         </label>
         <button class="btn btn-primary btn-sm" @onclick="OpenCreateModal">
             <i class="bi bi-person-plus-fill me-1"></i> إضافة طالب جديد
@@ -31,11 +31,28 @@
     </Actions>
 </PageHeader>
 
+@if (_studentImportPreview is not null)
+{
+    <section class="hti-card p-3 mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div><h6 class="fw-bold mb-1">معاينة ملف الطلاب: @_studentImportFileName</h6><span class="small text-muted">جديد: @_studentImportPreview.NewCount | مكرر: @_studentImportPreview.DuplicateCount | غير صالح: @_studentImportPreview.InvalidCount</span></div>
+            <div class="d-flex gap-2"><button class="btn btn-primary btn-sm" @onclick="ConfirmStudentImportAsync" disabled="@(_studentImportPreview.NewCount == 0)">تأكيد استيراد السجلات الصالحة</button><button class="btn btn-outline-secondary btn-sm" @onclick="CancelStudentImport">إلغاء</button></div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_studentImportMessage)) { <div class="alert alert-info py-2 small">@_studentImportMessage</div> }
+        <div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>صف الملف</th><th>الكود</th><th>الاسم</th><th>القسم</th><th>الفرقة</th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>
+        @foreach (var row in _studentImportPreview.Rows)
+        {
+            <tr><td>@row.RowNumber</td><td>@row.StudentCode</td><td>@row.Name</td><td>@row.DepartmentReference</td><td>@row.AcademicYear</td><td>@row.Status</td><td>@row.Error</td></tr>
+        }
+        </tbody></table></div>
+    </section>
+}
+
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><StatCard Title="إجمالي السجلات المطابقة" Value="@_result.TotalCount.ToString()" Icon="bi-people-fill" /></div>
-    <div class="col-6 col-md-3"><StatCard Title="الأقسام العلمية" Value="@_departments.Count.ToString()" Icon="bi-diagram-3-fill" IconBgClass="bg-info-subtle text-info" /></div>
-    <div class="col-6 col-md-3"><StatCard Title="النشطون في الصفحة" Value="@_result.Items.Count(s => s.Status == "Active").ToString()" Icon="bi-person-check-fill" IconBgClass="bg-success-subtle text-success" /></div>
-    <div class="col-6 col-md-3"><StatCard Title="صفحة العرض" Value="@($"{_result.Page} / {Math.Max(1, _result.TotalPages)}")" Icon="bi-journals" IconBgClass="bg-warning-subtle text-warning" /></div>
+    <div class="col-6 col-md-3"><button type="button" class="dashboard-stat-action" @onclick="ResetFiltersAsync" aria-label="عرض جميع سجلات الطلاب"><StatCard Title="إجمالي السجلات المطابقة" Value="@_result.TotalCount.ToString()" Icon="bi-people-fill" /></button></div>
+    <div class="col-6 col-md-3"><a class="dashboard-stat-action" href="/academic-affairs"><StatCard Title="الأقسام العلمية" Value="@_departments.Count.ToString()" Icon="bi-diagram-3-fill" IconBgClass="bg-info-subtle text-info" /></a></div>
+    <div class="col-6 col-md-3"><button type="button" class="dashboard-stat-action" @onclick="ShowActiveStudentsAsync" aria-label="عرض الطلاب النشطين"><StatCard Title="النشطون في الصفحة" Value="@_result.Items.Count(s => s.Status == "Active").ToString()" Icon="bi-person-check-fill" IconBgClass="bg-success-subtle text-success" /></button></div>
+    <div class="col-6 col-md-3"><button type="button" class="dashboard-stat-action" @onclick="NextPageAsync" aria-label="الانتقال إلى صفحة الطلاب التالية"><StatCard Title="صفحة العرض" Value="@($"{_result.Page} / {Math.Max(1, _result.TotalPages)}")" Icon="bi-journals" IconBgClass="bg-warning-subtle text-warning" /></button></div>
 </div>
 
 <FilterPanel>
@@ -200,6 +217,9 @@
     private StudentSaveDto _editing = new();
     private StudentListDto? _archiveTarget;
     private List<string> _validationErrors = new();
+    private StudentImportPreviewDto? _studentImportPreview;
+    private string? _studentImportFileName;
+    private string? _studentImportMessage;
 
     protected override async Task OnInitializedAsync()
     {
@@ -228,6 +248,8 @@
     private async Task SearchAsync() { _query.Page = 1; await LoadAsync(); }
     private async Task ResetFiltersAsync() { _query = new() { Page = 1, PageSize = 15 }; await LoadAsync(); }
     private async Task GoToPageAsync(int page) { _query.Page = page; await LoadAsync(); }
+    private async Task ShowActiveStudentsAsync() { _query.Status = "Active"; _query.Page = 1; await LoadAsync(); }
+    private async Task NextPageAsync() { if (_result.Page < _result.TotalPages) await GoToPageAsync(_result.Page + 1); }
 
     private async Task SortByAsync(string col)
     {
@@ -332,20 +354,40 @@
         finally { _saving = false; }
     }
 
-    private async Task ImportExcelAsync(InputFileChangeEventArgs e)
+    private async Task PreviewExcelAsync(InputFileChangeEventArgs e)
     {
         try
         {
+            _studentImportFileName = e.File.Name;
+            _studentImportMessage = null;
             await using var stream = e.File.OpenReadStream(10 * 1024 * 1024);
             using var ms = new MemoryStream();
             await stream.CopyToAsync(ms);
             ms.Position = 0;
-            var count = await StudentService.ImportStudentsFromExcelAsync(ms);
-            ToastSvc.ShowSuccess($"تم استيراد {count} طالب من ملف Excel.");
+            _studentImportPreview = await StudentService.PreviewStudentsFromExcelAsync(ms);
+        }
+        catch (Exception ex) { _studentImportMessage = $"تعذرت معاينة الملف: {ex.Message}"; }
+    }
+
+    private async Task ConfirmStudentImportAsync()
+    {
+        if (_studentImportPreview is null || _studentImportPreview.NewCount == 0) return;
+        try
+        {
+            var auth = await AuthProvider.GetAuthenticationStateAsync();
+            var user = auth.User;
+            var count = await StudentService.CommitStudentImportAsync(_studentImportPreview.Rows,
+                user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+                user.FindFirst("FullName")?.Value ?? user.Identity?.Name);
+            foreach (var row in _studentImportPreview.Rows.Where(r => r.IsValid)) row.Status = "تم الاستيراد";
+            _studentImportMessage = $"اكتمل الاستيراد. تم حفظ {count} طالب، وتجاوز {_studentImportPreview.DuplicateCount} مكرر و{_studentImportPreview.InvalidCount} صف غير صالح.";
+            ToastSvc.ShowSuccess(_studentImportMessage);
             await LoadAsync();
         }
-        catch (Exception ex) { ToastSvc.ShowError($"تعذر استيراد الملف: {ex.Message}"); }
+        catch (Exception ex) { _studentImportMessage = $"لم يتم حفظ الاستيراد: {ex.Message}"; }
     }
+
+    private void CancelStudentImport() { _studentImportPreview = null; _studentImportMessage = null; _studentImportFileName = null; }
 
     private static string GetStatusBadge(string status) => status switch
     {

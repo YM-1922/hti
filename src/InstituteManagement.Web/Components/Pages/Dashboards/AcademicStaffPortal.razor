@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = AppPolicies.AcademicStaffAccess)]
 @inject IAcademicService AcademicService
 @inject ToastService ToastSvc
+@inject AuthenticationStateProvider AuthProvider
 
 <PageTitle>بوابة أعضاء هيئة التدريس | المعهد العالي التكنولوجي ببني سويف</PageTitle>
 
@@ -18,6 +19,13 @@
         </a>
     </Actions>
 </PageHeader>
+
+@if (_isFaculty && !_facultyLinked)
+{
+    <EmptyState Title="لم يتم ربط حسابك بعضو هيئة تدريس" Description="يُرجى مراجعة إدارة الشؤون الأكاديمية لربط الحساب بالشخص والشعب المصرح بها." />
+}
+else
+{
 
 <div class="row g-3 mb-4">
     <div class="col-md-4"><StatCard Title="الشعب الدراسية" Value="@_sections.Count.ToString()" Icon="bi-collection-fill" /></div>
@@ -109,6 +117,7 @@ else
         </RowTemplate>
     </DataTable>
 }
+}
 
 @code {
     private string _tab = "attendance";
@@ -120,13 +129,35 @@ else
     private int? _selectedSectionId;
     private DateOnly _attendanceDate = DateOnly.FromDateTime(DateTime.Today);
     private string? _attendanceNotes;
+    private bool _isFaculty;
+    private bool _facultyLinked = true;
+    private int? _facultyId;
+    private string? _currentUserId;
 
     protected override async Task OnInitializedAsync()
     {
-        _sections = await AcademicService.GetSectionsAsync();
-        _timetables = await AcademicService.GetTimetablesAsync();
-        _trainings = await AcademicService.GetTrainingsAsync();
-        _attendanceLogs = await AcademicService.GetAttendanceAsync();
+        var user = (await AuthProvider.GetAuthenticationStateAsync()).User;
+        _isFaculty = user.IsInRole(AppRoles.AcademicStaff);
+        _currentUserId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (_isFaculty)
+        {
+            var staff = string.IsNullOrWhiteSpace(_currentUserId) ? null : await AcademicService.GetAcademicStaffByUserIdAsync(_currentUserId);
+            _facultyId = staff?.AcademicStaffId;
+            _facultyLinked = _facultyId.HasValue;
+            if (!_facultyId.HasValue) return;
+            _sections = await AcademicService.GetSectionsAsync(staffId: _facultyId);
+            _timetables = await AcademicService.GetTimetablesAsync(staffId: _facultyId);
+            _trainings = await AcademicService.GetTrainingsAsync(supervisorId: _facultyId);
+            _selectedSectionId = _sections.FirstOrDefault()?.SectionId;
+            if (_selectedSectionId.HasValue) await LoadSectionEnrollmentsAsync();
+        }
+        else
+        {
+            _sections = await AcademicService.GetSectionsAsync();
+            _timetables = await AcademicService.GetTimetablesAsync();
+            _trainings = await AcademicService.GetTrainingsAsync();
+            _attendanceLogs = await AcademicService.GetAttendanceAsync();
+        }
     }
 
     private async Task LoadSectionEnrollmentsAsync()
@@ -137,7 +168,12 @@ else
 
     private async Task MarkAttendanceAsync(int enrollmentId, string status)
     {
-        await AcademicService.SaveAttendanceAsync(enrollmentId, _attendanceDate, status, _attendanceNotes);
+        if (_isFaculty)
+        {
+            if (string.IsNullOrWhiteSpace(_currentUserId)) throw new UnauthorizedAccessException("تعذر التحقق من حساب عضو هيئة التدريس.");
+            await AcademicService.SaveAttendanceForStaffAsync(enrollmentId, _attendanceDate, status, _attendanceNotes, _currentUserId);
+        }
+        else await AcademicService.SaveAttendanceAsync(enrollmentId, _attendanceDate, status, _attendanceNotes);
         ToastSvc.ShowSuccess($"تم تسجيل الحضور ({status}).");
         _attendanceLogs = await AcademicService.GetAttendanceAsync(_selectedSectionId, _attendanceDate);
     }

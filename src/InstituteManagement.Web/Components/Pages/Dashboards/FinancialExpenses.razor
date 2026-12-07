@@ -1,0 +1,166 @@
+@page "/financial-expenses"
+@attribute [Authorize(Policy = AppPolicies.FinancialAffairsAccess)]
+@inject IFinanceService FinanceService
+@inject IExportService ExportService
+@inject AuthenticationStateProvider AuthProvider
+@inject ToastService ToastSvc
+
+<PageTitle>المصروفات | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+<PageHeader Title="مصروفات المعهد" Description="تسجيل ومراجعة المصروفات التشغيلية والإدارية" Icon="bi-cash-coin" Breadcrumbs="@(new() { new("الشؤون المالية", "/financial-affairs"), new("المصروفات") })">
+    <Actions><a class="btn btn-outline-success btn-sm" href="@ExportUrl"><i class="bi bi-file-earmark-excel me-1"></i>تصدير Excel</a></Actions>
+</PageHeader>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3"><StatCard Title="إجمالي المصروفات" Value="@($"{_summary.TotalExpenses:N2} ج.م")" Icon="bi-wallet2" IconBgClass="bg-primary-subtle text-primary" /></div>
+    <div class="col-6 col-xl-3"><StatCard Title="مصروفات الشهر" Value="@($"{_summary.MonthExpenses:N2} ج.م")" Icon="bi-calendar-month" IconBgClass="bg-info-subtle text-info" /></div>
+    <div class="col-6 col-xl-3"><StatCard Title="مصروفات اليوم" Value="@($"{_summary.TodayExpenses:N2} ج.م")" Icon="bi-calendar-day" IconBgClass="bg-success-subtle text-success" /></div>
+    <div class="col-6 col-xl-3"><StatCard Title="عدد العمليات" Value="@_summary.TransactionCount.ToString()" Icon="bi-receipt" IconBgClass="bg-warning-subtle text-warning" /></div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-xl-4">
+        <section class="hti-card p-3">
+            <h6 class="fw-bold mb-3">@(_editing.ExpenseId == 0 ? "إضافة مصروف" : "تعديل مصروف")</h6>
+            <FormField Label="الوصف" Required="true"><input class="form-control" maxlength="300" @bind="_editing.Description" /></FormField>
+            <FormField Label="المبلغ بالجنيه" Required="true"><input class="form-control" type="number" min="0.01" step="0.01" @bind="_editing.Amount" /></FormField>
+            <FormField Label="بند المصروف" Required="true"><select class="form-select" @bind="_editing.ExpenseCategoryId"><option value="0">اختر البند</option>@foreach (var category in _categories.Where(c => c.IsActive)) { <option value="@category.ExpenseCategoryId">@category.Name</option> }</select></FormField>
+            <FormField Label="التاريخ" Required="true"><input class="form-control" type="date" @bind="_editing.ExpenseDate" /></FormField>
+            <FormField Label="طريقة الدفع"><select class="form-select" @bind="_editing.PaymentMethod"><option value="Cash">نقداً</option><option value="BankTransfer">تحويل بنكي</option><option value="Card">بطاقة</option><option value="Cheque">شيك</option></select></FormField>
+            <FormField Label="المستفيد"><input class="form-control" maxlength="200" @bind="_editing.Beneficiary" /></FormField>
+            <FormField Label="ملاحظات"><textarea class="form-control" maxlength="1000" rows="2" @bind="_editing.Notes"></textarea></FormField>
+            @if (!string.IsNullOrWhiteSpace(_error)) { <div class="alert alert-danger py-2 small">@_error</div> }
+            <div class="d-flex gap-2"><button class="btn btn-primary flex-fill" @onclick="SaveAsync">حفظ</button>@if (_editing.ExpenseId != 0) { <button class="btn btn-outline-secondary" @onclick="ResetForm">إلغاء التعديل</button> }</div>
+        </section>
+
+        <AuthorizeView Roles="SuperAdmin,DepartmentManager">
+            <Authorized Context="categoryAdmin">
+                <section class="hti-card p-3 mt-3">
+                    <h6 class="fw-bold mb-2">إدارة بنود المصروفات</h6>
+                    <div class="d-flex gap-2 mb-2"><input class="form-control form-control-sm" placeholder="اسم البند" @bind="_newCategory.Name" /><button class="btn btn-outline-primary btn-sm" @onclick="SaveCategoryAsync">إضافة</button></div>
+                    @foreach (var category in _categories)
+                    {
+                        <div class="d-flex justify-content-between align-items-center border-top py-1 small"><span>@category.Name</span><button class="btn btn-sm @(category.IsActive ? "btn-outline-danger" : "btn-outline-success")" @onclick="() => ToggleCategoryAsync(category)">@(category.IsActive ? "تعطيل" : "تفعيل")</button></div>
+                    }
+                </section>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+
+    <div class="col-xl-8">
+        <section class="hti-card p-3">
+            <h6 class="fw-bold mb-2">توزيع المصروفات حسب البند</h6>
+            <ChartWidget Title="المصروفات حسب البند" ChartType="bar" Items="@_summary.ByCategory.Select(x => new ChartWidget.ChartItem(x.Category, x.Amount)).ToList()" />
+        </section>
+    </div>
+</div>
+
+<FilterPanel>
+    <div class="col-md-4"><input class="form-control form-control-sm" placeholder="بحث برقم المعاملة أو الوصف أو المستفيد" @bind="_search" /></div>
+    <div class="col-md-2"><select class="form-select form-select-sm" @bind="_categoryId"><option value="">كل البنود</option>@foreach (var category in _categories) { <option value="@category.ExpenseCategoryId">@category.Name</option> }</select></div>
+    <div class="col-md-2"><input type="date" class="form-control form-control-sm" @bind="_fromDate" aria-label="من تاريخ" /></div>
+    <div class="col-md-2"><input type="date" class="form-control form-control-sm" @bind="_toDate" aria-label="إلى تاريخ" /></div>
+    <div class="col-md-2 d-flex gap-1"><button class="btn btn-primary btn-sm flex-fill" @onclick="LoadAsync">بحث</button><button class="btn btn-outline-secondary btn-sm" @onclick="ResetFiltersAsync">مسح</button></div>
+</FilterPanel>
+
+<DataTable TItem="InstituteExpenseDto" Items="PageItems" IsLoading="_loading" EmptyTitle="لا توجد مصروفات مطابقة">
+    <HeaderTemplate><th>رقم المعاملة</th><th>الوصف</th><th>البند</th><th>المبلغ</th><th>التاريخ</th><th>طريقة الدفع</th><th>المسؤول</th><th>المستفيد</th><th>الحالة</th><th>إجراءات</th></HeaderTemplate>
+    <RowTemplate Context="expense">
+        <td class="fw-bold">@expense.TransactionNumber</td><td>@expense.Description</td><td>@expense.CategoryName</td><td>@expense.Amount.ToString("N2") ج.م</td><td>@expense.ExpenseDate.ToString("yyyy-MM-dd")</td><td>@PaymentMethodLabel(expense.PaymentMethod)</td><td>@(expense.ResponsibleName ?? "-")</td><td>@(expense.Beneficiary ?? "-")</td><td>@(expense.Status == "Cancelled" ? "ملغى" : "مسجل")</td>
+        <td><div class="btn-group btn-group-sm"><button class="btn btn-outline-info" @onclick="() => _details = expense" title="تفاصيل"><i class="bi bi-eye"></i></button>@if (expense.Status != "Cancelled") { <button class="btn btn-outline-primary" @onclick="() => Edit(expense)" title="تعديل"><i class="bi bi-pencil"></i></button><button class="btn btn-outline-danger" @onclick="() => _cancelTarget = expense" title="إلغاء"><i class="bi bi-x-circle"></i></button> }</div></td>
+    </RowTemplate>
+    <Footer><Pagination Page="_page" TotalPages="TotalPages" TotalCount="_expenses.Count" OnPageChanged="ChangePageAsync" /></Footer>
+</DataTable>
+
+@if (_details is not null)
+{
+    <div class="hti-card p-3 mt-3"><div class="d-flex justify-content-between"><h6 class="fw-bold">تفاصيل المعاملة @_details.TransactionNumber</h6><button class="btn btn-sm btn-outline-secondary" @onclick="() => _details = null">إغلاق</button></div><div>@_details.Description — @_details.Amount.ToString("N2") ج.م</div><div class="small text-muted">@_details.CategoryName • @_details.ExpenseDate • @_details.PaymentMethod • @_details.ResponsibleName</div><div>@_details.Notes</div></div>
+}
+
+<ConfirmDialog IsOpen="_cancelTarget is not null" Title="إلغاء معاملة مصروف" Message="سيتم تغيير حالة المعاملة إلى ملغى مع الاحتفاظ بسجلها." ConfirmText="تأكيد الإلغاء" OnConfirm="CancelExpenseAsync" OnCancel="() => _cancelTarget = null" />
+
+@code {
+    private const int PageSize = 20;
+    private bool _loading;
+    private string? _search, _error;
+    private int? _categoryId;
+    private DateOnly? _fromDate, _toDate;
+    private int _page = 1;
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_expenses.Count / (double)PageSize));
+    private IEnumerable<InstituteExpenseDto> PageItems => _expenses.Skip((_page - 1) * PageSize).Take(PageSize);
+    private string ExportUrl => $"/api/export/expenses/excel?search={Uri.EscapeDataString(_search ?? "")}&categoryId={_categoryId}&fromDate={_fromDate:yyyy-MM-dd}&toDate={_toDate:yyyy-MM-dd}";
+    private List<InstituteExpenseDto> _expenses = new();
+    private List<ExpenseCategoryDto> _categories = new();
+    private ExpenseSummaryDto _summary = new();
+    private InstituteExpenseDto _editing = new();
+    private InstituteExpenseDto? _details, _cancelTarget;
+    private ExpenseCategoryDto _newCategory = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _categories = await FinanceService.GetExpenseCategoriesAsync();
+        if (_categories.Count > 0) _editing.ExpenseCategoryId = _categories[0].ExpenseCategoryId;
+        await LoadAsync();
+    }
+
+    private static string PaymentMethodLabel(string value) => value switch { "Cash" => "نقداً", "BankTransfer" => "تحويل بنكي", "Card" => "بطاقة", "Cheque" => "شيك", _ => value };
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _expenses = await FinanceService.GetExpensesAsync(_search, _categoryId, _fromDate, _toDate);
+        _summary = await FinanceService.GetExpenseSummaryAsync();
+        _page = 1;
+        _loading = false;
+    }
+
+    private async Task ResetFiltersAsync() { _search = null; _categoryId = null; _fromDate = null; _toDate = null; await LoadAsync(); }
+    private Task ChangePageAsync(int page) { _page = page; return Task.CompletedTask; }
+    private void Edit(InstituteExpenseDto expense) { _error = null; _editing = new InstituteExpenseDto { ExpenseId = expense.ExpenseId, Description = expense.Description, Amount = expense.Amount, ExpenseCategoryId = expense.ExpenseCategoryId, ExpenseDate = expense.ExpenseDate, PaymentMethod = expense.PaymentMethod, ResponsibleUserId = expense.ResponsibleUserId, Beneficiary = expense.Beneficiary, AttachmentPath = expense.AttachmentPath, Notes = expense.Notes }; }
+    private void ResetForm() { _editing = new InstituteExpenseDto { ExpenseCategoryId = _categories.FirstOrDefault(c => c.IsActive)?.ExpenseCategoryId ?? 0, ExpenseDate = DateOnly.FromDateTime(DateTime.Today) }; _error = null; }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            var user = (await AuthProvider.GetAuthenticationStateAsync()).User;
+            await FinanceService.SaveExpenseAsync(_editing, user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, user.FindFirst("FullName")?.Value ?? user.Identity?.Name);
+            ToastSvc.ShowSuccess("تم حفظ المصروف وتسجيل العملية."); ResetForm(); await LoadAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task CancelExpenseAsync()
+    {
+        if (_cancelTarget is null) return;
+        try
+        {
+            var user = (await AuthProvider.GetAuthenticationStateAsync()).User;
+            await FinanceService.CancelExpenseAsync(_cancelTarget.ExpenseId, user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, user.FindFirst("FullName")?.Value ?? user.Identity?.Name);
+            ToastSvc.ShowSuccess("تم إلغاء المعاملة مع الاحتفاظ بسجلها."); await LoadAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+        finally { _cancelTarget = null; }
+    }
+
+    private async Task SaveCategoryAsync()
+    {
+        try
+        {
+            var user = (await AuthProvider.GetAuthenticationStateAsync()).User;
+            await FinanceService.SaveExpenseCategoryAsync(_newCategory, user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, user.FindFirst("FullName")?.Value ?? user.Identity?.Name);
+            _newCategory = new(); _categories = await FinanceService.GetExpenseCategoriesAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+    }
+
+    private async Task ToggleCategoryAsync(ExpenseCategoryDto category)
+    {
+        try
+        {
+            var user = (await AuthProvider.GetAuthenticationStateAsync()).User;
+            await FinanceService.SaveExpenseCategoryAsync(new ExpenseCategoryDto { ExpenseCategoryId = category.ExpenseCategoryId, Name = category.Name, IsActive = !category.IsActive }, user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, user.FindFirst("FullName")?.Value ?? user.Identity?.Name);
+            _categories = await FinanceService.GetExpenseCategoriesAsync();
+        }
+        catch (Exception ex) { ToastSvc.ShowError(ex.Message); }
+    }
+}

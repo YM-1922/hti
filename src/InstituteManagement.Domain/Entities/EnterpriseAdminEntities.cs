@@ -160,3 +160,30 @@ public class SystemSetting
     public string? Description { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>Explicitly approved academic profile fields for the public institute website.</summary>
+public class PublicFacultyProfile
+{
+    public int PublicFacultyProfileId { get; set; }
+    public int? DeptId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string AcademicTitle { get; set; } = string.Empty;
+    public string? Specialization { get; set; }
+    public string? Biography { get; set; }
+    public bool IsPublished { get; set; }
+    public int DisplayOrder { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public Department? Department { get; set; }
+}
+
+/// <summary>Public contact form submissions; access is restricted to institute administrators.</summary>
+public class PublicContactMessage
+{
+    public int PublicContactMessageId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+    public bool IsHandled { get; set; }
+}

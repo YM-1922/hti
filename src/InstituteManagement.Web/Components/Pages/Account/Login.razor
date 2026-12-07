@@ -69,6 +69,7 @@
                 }
 
                 <form method="post" action="/auth/login">
+                    <AntiforgeryToken />
                     <input type="hidden" name="returnUrl" value="@_returnUrl" />
 
                     <div class="mb-3">
@@ -109,27 +110,6 @@
                     </button>
                 </form>
 
-                <div class="mt-4 pt-3 border-top">
-                    <button type="button" class="btn btn-sm btn-outline-secondary w-100 d-flex justify-content-between align-items-center"
-                            @onclick="() => _showDemoHint = !_showDemoHint">
-                        <span><i class="bi bi-key me-1"></i> حسابات الاختبار الجاهزة لجميع الأدوار</span>
-                        <i class="bi @(_showDemoHint ? "bi-chevron-up" : "bi-chevron-down")"></i>
-                    </button>
-                    @if (_showDemoHint)
-                    {
-                        <div class="p-3 mt-2 rounded-3 bg-light border small">
-                            <div class="mb-2">كلمة المرور الموحدة للاختبار: <code class="fw-bold">Hti@2026!</code></div>
-                            <div class="row g-1" style="font-size:0.78rem;">
-                                <div class="col-sm-6"><code>admin@hti.edu.eg</code> — SuperAdmin</div>
-                                <div class="col-sm-6"><code>dean@hti.edu.eg</code> — عميد المعهد</div>
-                                <div class="col-sm-6"><code>studentaffairs@hti.edu.eg</code> — شؤون الطلاب</div>
-                                <div class="col-sm-6"><code>finance@hti.edu.eg</code> — الشؤون المالية</div>
-                                <div class="col-sm-6"><code>control@hti.edu.eg</code> — الكنترول</div>
-                                <div class="col-sm-6"><code>academic@hti.edu.eg</code> — هيئة التدريس</div>
-                            </div>
-                        </div>
-                    }
-                </div>
             </div>
         </div>
     </div>
@@ -140,12 +120,11 @@
     [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrlQuery { get; set; }
 
     private string? _error;
-    private string _returnUrl = "/";
+    private string _returnUrl = "/dashboard";
     private string _email = string.Empty;
     private string _password = string.Empty;
     private bool _showPassword;
     private bool _showResetInfo;
-    private bool _showDemoHint;
 
     protected override void OnInitialized()
     {

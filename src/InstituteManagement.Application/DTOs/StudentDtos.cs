@@ -8,6 +8,29 @@ public class StudentFilterQuery : PagedQuery
     public string? StudyStage { get; set; }
 }
 
+public class StudentImportRowDto
+{
+    public int RowNumber { get; set; }
+    public string StudentCode { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string DepartmentReference { get; set; } = string.Empty;
+    public string? NationalId { get; set; }
+    public string? Phone { get; set; }
+    public byte AcademicYear { get; set; }
+    public int? DepartmentId { get; set; }
+    public string Status { get; set; } = "جديد";
+    public string? Error { get; set; }
+    public bool IsValid => string.IsNullOrWhiteSpace(Error) && DepartmentId.HasValue && Status == "جديد";
+}
+
+public class StudentImportPreviewDto
+{
+    public List<StudentImportRowDto> Rows { get; set; } = new();
+    public int NewCount => Rows.Count(r => r.IsValid);
+    public int DuplicateCount => Rows.Count(r => r.Status == "مكرر");
+    public int InvalidCount => Rows.Count(r => !r.IsValid && r.Status != "مكرر");
+}
+
 public class StudentListDto
 {
     public int StudentId { get; set; }

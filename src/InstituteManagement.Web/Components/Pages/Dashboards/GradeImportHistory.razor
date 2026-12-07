@@ -1,0 +1,71 @@
+@page "/exam-import-history"
+@attribute [Authorize(Policy = AppPolicies.ExamsControlAccess)]
+@inject IExamControlService ExamService
+
+<PageTitle>سجل استيراد الدرجات | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+<PageHeader Title="سجل استيراد الدرجات" Description="دفعات الاستيراد السابقة ونتيجة كل صف" Icon="bi-clock-history" Breadcrumbs="@(new() { new("الامتحانات والكنترول", "/exams-control"), new("سجل الاستيراد") })" />
+
+<FilterPanel>
+    <div class="col-md-4"><input class="form-control form-control-sm" placeholder="بحث باسم الملف أو المستخدم..." @bind="_search" /></div>
+    <div class="col-md-3"><select class="form-select form-select-sm" @bind="_examId"><option value="">كل الامتحانات</option>@foreach (var exam in _exams) { <option value="@exam.ExamId">@ExamLabel(exam)</option> }</select></div>
+    <div class="col-md-2"><input type="date" class="form-control form-control-sm" @bind="_fromDate" aria-label="من تاريخ" /></div>
+    <div class="col-md-2"><input type="date" class="form-control form-control-sm" @bind="_toDate" aria-label="إلى تاريخ" /></div>
+    <div class="col-md-1"><button class="btn btn-primary btn-sm w-100" @onclick="LoadAsync">بحث</button></div>
+</FilterPanel>
+
+<DataTable TItem="GradeImportBatchDto" Items="_batches" IsLoading="_loading" EmptyTitle="لا توجد دفعات استيراد مسجلة">
+    <HeaderTemplate><th>الملف</th><th>الامتحان</th><th>المستخدم</th><th>التاريخ</th><th>الإجمالي</th><th>جديد</th><th>تحديث</th><th>متجاوز</th><th>غير صالح</th><th>الحالة</th><th>التفاصيل</th></HeaderTemplate>
+    <RowTemplate Context="batch">
+        <td>@batch.FileName</td><td>@(string.IsNullOrWhiteSpace(batch.ExamName) ? $"امتحان {batch.ExamId}" : batch.ExamName)</td>
+        <td>@(batch.UploadedByName ?? batch.UploadedByUserId ?? "غير متاح")</td><td>@batch.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+        <td>@batch.TotalRows</td><td>@batch.SuccessfulRows</td><td>@batch.UpdatedRows</td><td>@batch.SkippedRows</td><td>@batch.FailedRows</td><td>@StatusLabel(batch.Status)</td>
+        <td><button class="btn btn-sm btn-outline-primary" @onclick="() => OpenDetailsAsync(batch)">عرض</button></td>
+    </RowTemplate>
+</DataTable>
+
+@if (_selectedBatch is not null)
+{
+    <div class="hti-card p-3 mt-3">
+        <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="fw-bold mb-0">تفاصيل @_selectedBatch.FileName</h6><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-success" href="@($"/api/exam-imports/{_selectedBatch.GradeImportBatchId}/excel")">تصدير التقرير</a><button class="btn btn-sm btn-outline-secondary" @onclick="() => _selectedBatch = null">إغلاق</button></div></div>
+        <div class="table-responsive"><table class="table table-sm table-hover"><thead><tr><th>الصف</th><th>كود الطالب</th><th>الاسم</th><th>عملي</th><th>نظري</th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>
+        @foreach (var row in _details)
+        {
+            <tr><td>@row.RowNumber</td><td>@row.StudentCode</td><td>@row.StudentName</td><td>@row.PracticalMark</td><td>@row.TheoreticalMark</td><td>@row.Status</td><td>@row.ErrorDetails</td></tr>
+        }
+        </tbody></table></div>
+    </div>
+}
+
+@code {
+    private bool _loading = true;
+    private string? _search;
+    private int? _examId;
+    private DateOnly? _fromDate;
+    private DateOnly? _toDate;
+    private List<ExamDto> _exams = new();
+    private List<GradeImportBatchDto> _batches = new();
+    private GradeImportBatchDto? _selectedBatch;
+    private List<GradeImportBatchRowDto> _details = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _exams = await ExamService.GetExamsAsync();
+        await LoadAsync();
+    }
+
+    private static string ExamLabel(ExamDto exam) => $"{(string.IsNullOrWhiteSpace(exam.ExamName) ? exam.CourseName : exam.ExamName)} — {exam.ExamDate:yyyy-MM-dd}";
+    private static string StatusLabel(string status) => status switch { "Completed" => "مكتمل", "CompletedWithErrors" => "مكتمل مع أخطاء", "Failed" => "فشل", _ => status };
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _batches = await ExamService.GetGradeImportBatchesAsync(_search, _examId, _fromDate, _toDate);
+        _loading = false;
+    }
+
+    private async Task OpenDetailsAsync(GradeImportBatchDto batch)
+    {
+        _selectedBatch = batch;
+        _details = await ExamService.GetGradeImportBatchRowsAsync(batch.GradeImportBatchId);
+    }
+}

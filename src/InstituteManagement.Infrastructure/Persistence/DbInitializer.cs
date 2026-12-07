@@ -2,21 +2,24 @@ using InstituteManagement.Domain.Entities;
 using InstituteManagement.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace InstituteManagement.Infrastructure.Persistence;
 
 public static class DbInitializer
 {
-    public static async Task InitializeAsync(IServiceProvider serviceProvider)
+    public static async Task InitializeAsync(IServiceProvider serviceProvider, bool applyMigrations = true)
     {
         using var scope = serviceProvider.CreateScope();
         var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<InstituteDbContext>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
 
         await using var db = await dbFactory.CreateDbContextAsync();
-        await db.Database.MigrateAsync();
+        if (applyMigrations)
+            await db.Database.MigrateAsync();
 
         // 1. Ensure Roles
         foreach (var role in AppRoles.AllRoles)
@@ -25,6 +28,17 @@ public static class DbInitializer
             {
                 await roleManager.CreateAsync(new IdentityRole(role));
             }
+        }
+
+        var phaseTwoMigrationApplied = (await db.Database.GetAppliedMigrationsAsync())
+            .Any(migrationId => migrationId.EndsWith("_Phase2ExpensesExamNamesAndGradeImportHistory", StringComparison.Ordinal));
+        if (phaseTwoMigrationApplied)
+        {
+            var defaultExpenseCategories = new[] { "رواتب ومكافآت", "صيانة", "مشتريات", "كهرباء ومياه", "أدوات ومستلزمات", "خدمات إدارية", "مصروفات تشغيلية", "أخرى" };
+            var existingCategoryNames = await db.ExpenseCategories.Select(c => c.Name).ToListAsync();
+            foreach (var categoryName in defaultExpenseCategories.Where(name => !existingCategoryNames.Contains(name, StringComparer.OrdinalIgnoreCase)))
+                db.ExpenseCategories.Add(new ExpenseCategory { Name = categoryName });
+            if (db.ChangeTracker.HasChanges()) await db.SaveChangesAsync();
         }
 
         // 2. Ensure Institute Record & Official Logo
@@ -170,16 +184,23 @@ public static class DbInitializer
             await db.SaveChangesAsync();
         }
 
-        // 7. Ensure Default System Accounts for RBAC Testing
-        await EnsureUserAsync(userManager, "admin@hti.edu.eg", "مدير النظام الرئيسي", AppRoles.SuperAdmin, "All", "Hti@2026!");
-        await EnsureUserAsync(userManager, "dean@hti.edu.eg", "العميد شامل", AppRoles.Dean, "Dean", "Hti@2026!");
-        await EnsureUserAsync(userManager, "studentaffairs@hti.edu.eg", "أستاذ إبراهيم علي", AppRoles.DepartmentManager, "StudentAffairs", "Hti@2026!");
-        await EnsureUserAsync(userManager, "finance@hti.edu.eg", "أحمد عثمان", AppRoles.DepartmentManager, "FinancialAffairs", "Hti@2026!");
-        await EnsureUserAsync(userManager, "control@hti.edu.eg", "د. محمد غالب", AppRoles.DepartmentManager, "ExamsControl", "Hti@2026!");
-        await EnsureUserAsync(userManager, "academic@hti.edu.eg", "د. محمد أبو عقيل", AppRoles.AcademicStaff, "AcademicStaff", "Hti@2026!");
-        await EnsureUserAsync(userManager, "pr@hti.edu.eg", "ياسر رجائي", AppRoles.Employee, "PublicRelations", "Hti@2026!");
-        await EnsureUserAsync(userManager, "marketing@hti.edu.eg", "عبد الفتاح رجائي", AppRoles.Employee, "Marketing", "Hti@2026!");
-        await EnsureUserAsync(userManager, "youth@hti.edu.eg", "محمد جابر", AppRoles.Employee, "YouthCare", "Hti@2026!");
+        // Test accounts are opt-in and receive their password only from an external development setting.
+        var seedAccountPassword = configuration["SeedAccounts:Password"];
+        if (!string.IsNullOrWhiteSpace(seedAccountPassword))
+        {
+            if (seedAccountPassword.Length < 12)
+                throw new InvalidOperationException("SeedAccounts:Password must be at least 12 characters.");
+
+            await EnsureUserAsync(userManager, "admin@hti.edu.eg", "مدير النظام الرئيسي", AppRoles.SuperAdmin, "All", seedAccountPassword);
+            await EnsureUserAsync(userManager, "dean@hti.edu.eg", "العميد شامل", AppRoles.Dean, "Dean", seedAccountPassword);
+            await EnsureUserAsync(userManager, "studentaffairs@hti.edu.eg", "أستاذ إبراهيم علي", AppRoles.DepartmentManager, "StudentAffairs", seedAccountPassword);
+            await EnsureUserAsync(userManager, "finance@hti.edu.eg", "أحمد عثمان", AppRoles.DepartmentManager, "FinancialAffairs", seedAccountPassword);
+            await EnsureUserAsync(userManager, "control@hti.edu.eg", "د. محمد غالب", AppRoles.DepartmentManager, "ExamsControl", seedAccountPassword);
+            await EnsureUserAsync(userManager, "academic@hti.edu.eg", "د. محمد أبو عقيل", AppRoles.AcademicStaff, "AcademicStaff", seedAccountPassword);
+            await EnsureUserAsync(userManager, "pr@hti.edu.eg", "ياسر رجائي", AppRoles.Employee, "PublicRelations", seedAccountPassword);
+            await EnsureUserAsync(userManager, "marketing@hti.edu.eg", "عبد الفتاح رجائي", AppRoles.Employee, "Marketing", seedAccountPassword);
+            await EnsureUserAsync(userManager, "youth@hti.edu.eg", "محمد جابر", AppRoles.Employee, "YouthCare", seedAccountPassword);
+        }
     }
 
     private static async Task EnsureUserAsync(

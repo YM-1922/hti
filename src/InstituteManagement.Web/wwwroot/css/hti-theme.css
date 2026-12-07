@@ -212,6 +212,25 @@ body {
     color: var(--hti-text);
 }
 
+.dashboard-stat-action {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: var(--hti-radius-md);
+}
+
+.dashboard-stat-action:hover .hti-card,
+.dashboard-stat-action:focus-visible .hti-card {
+    box-shadow: var(--hti-shadow-md);
+    transform: translateY(-2px);
+}
+
 .hti-hero-banner {
     background: linear-gradient(135deg, var(--hti-navy) 0%, #1D4ED8 65%, var(--hti-cyan) 140%);
     border-radius: var(--hti-radius-lg);

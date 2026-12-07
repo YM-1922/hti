@@ -34,6 +34,9 @@ public static class DependencyInjection
             options.Password.RequireUppercase = false;
             options.User.RequireUniqueEmail = true;
             options.SignIn.RequireConfirmedAccount = false;
+            options.Lockout.AllowedForNewUsers = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         })
         .AddEntityFrameworkStores<InstituteDbContext>()
         .AddDefaultTokenProviders();
@@ -58,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ICampusOperationsService, CampusOperationsService>();
         services.AddSingleton<IExportService, ExportService>();
         services.AddSingleton<IFileStorageService>(new FileStorageService(webRootPath));
+        services.AddScoped<IManagedFileService, ManagedFileService>();
 
         return services;
     }

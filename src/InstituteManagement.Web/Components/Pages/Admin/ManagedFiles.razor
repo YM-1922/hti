@@ -1,0 +1,113 @@
+@page "/files"
+@attribute [Authorize]
+@inject IManagedFileService FileService
+@inject AuthenticationStateProvider AuthProvider
+@inject ToastService ToastSvc
+
+<PageTitle>إدارة الملفات | نظام المعهد</PageTitle>
+<PageHeader Title="إدارة الملفات" Description="تخزين خاص، صلاحيات حسب الملكية، معاينة آمنة، وإصدارات محفوظة." Icon="bi-folder2-open" Breadcrumbs="@(new() { new("إدارة الملفات") })" />
+
+<div class="alert alert-info small"><i class="bi bi-shield-lock me-2"></i>تُخزن الملفات خارج مجلد الموقع العام. يسمح النظام بملفات PDF والصور وDOCX وXLSX وCSV، حتى 20 ميجابايت للملف. كل ملف يظل مملوكاً لرافعه؛ ويراه المسؤول الأعلى وفق صلاحياته.</div>
+
+<div class="hti-card p-4 mb-4">
+    <h2 class="h5 fw-bold">رفع ملف</h2>
+    <div class="row g-2 align-items-end">
+        <div class="col-md-6"><label class="form-label" for="managed-file-input">الملف</label><InputFile id="managed-file-input" OnChange="SelectFile" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.csv" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label" for="managed-file-category">التصنيف</label><select id="managed-file-category" class="form-select" @bind="_category"><option value="General">عام</option><option value="Finance">مالي</option><option value="Academic">أكاديمي</option><option value="Student">طلاب</option></select></div>
+        <div class="col-md-3"><button class="btn btn-primary w-100" @onclick="UploadAsync" disabled="@(_selectedFile is null || _busy)"><i class="bi bi-cloud-arrow-up me-1"></i>رفع الملف</button></div>
+    </div>
+    @if (_selectedFile is not null) { <div class="small text-muted mt-2">@_selectedFile.Name · @FormatBytes(_selectedFile.Size)</div> }
+    @if (!string.IsNullOrWhiteSpace(_error)) { <div class="alert alert-danger mt-3 mb-0">@_error</div> }
+</div>
+
+<div class="hti-card p-3 mb-3"><div class="row g-2 align-items-center">
+    <div class="col-md-7"><SearchBar @bind-Value="_search" Placeholder="بحث باسم الملف أو الرافع" OnSearch="LoadAsync" /></div>
+    <div class="col-md-3"><select class="form-select form-select-sm" @bind="_filterCategory"><option value="">كل التصنيفات</option><option value="General">عام</option><option value="Finance">مالي</option><option value="Academic">أكاديمي</option><option value="Student">طلاب</option></select></div>
+    <div class="col-md-2"><button class="btn btn-outline-primary btn-sm w-100" @onclick="LoadAsync">تطبيق</button></div>
+</div></div>
+
+<DataTable TItem="ManagedFileDto" Items="_files" IsLoading="_loading" EmptyTitle="لا توجد ملفات متاحة">
+    <HeaderTemplate><th>الملف</th><th>التصنيف</th><th>المالك / الرافع</th><th>الحجم</th><th>الإصدارات</th><th>تاريخ الرفع</th><th>إجراءات</th></HeaderTemplate>
+    <RowTemplate Context="file">
+        <td><div class="fw-semibold">@file.DisplayName</div><div class="small text-muted">الإصدار الحالي: @file.LatestVersionNumber</div></td>
+        <td>@CategoryLabel(file.Category)</td><td>@file.UploadedByName</td><td>@FormatBytes(file.LatestSizeBytes)</td><td>@file.VersionCount</td><td class="text-nowrap">@file.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td>
+        <td><div class="d-flex flex-wrap gap-1 align-items-center">
+            <a class="btn btn-sm btn-outline-primary" href="/api/managed-files/@file.ManagedFileId" target="_blank" title="فتح أو تنزيل"><i class="bi bi-eye"></i></a>
+            <InputFile OnChange="@(e => AddVersionAsync(file, e))" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.csv" class="form-control form-control-sm" style="max-width:190px" aria-label="رفع إصدار جديد" />
+            <button class="btn btn-sm btn-outline-secondary" @onclick="() => ToggleVersionsAsync(file.ManagedFileId)" title="سجل الإصدارات"><i class="bi bi-clock-history"></i></button>
+            <button class="btn btn-sm btn-outline-danger" @onclick="() => _archiveTarget = file" title="أرشفة"><i class="bi bi-archive"></i></button>
+        </div>
+        @if (_versionFileId == file.ManagedFileId && _versions.Count > 0) { <div class="mt-2 small"><strong>الإصدارات:</strong> @foreach (var version in _versions) { <div>v@version.VersionNumber · @version.OriginalFileName · @FormatBytes(version.SizeBytes) · @version.UploadedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</div> }</div> }
+        </td>
+    </RowTemplate>
+</DataTable>
+
+<ConfirmDialog IsOpen="_archiveTarget is not null" Title="أرشفة الملف" Message="سيُخفى الملف من القائمة مع الاحتفاظ بنسخه وسجل التدقيق. هل تريد المتابعة؟" ConfirmText="أرشفة" OnConfirm="ArchiveAsync" OnCancel="() => _archiveTarget = null" />
+
+@code {
+    private List<ManagedFileDto> _files = new();
+    private List<ManagedFileVersionDto> _versions = new();
+    private IBrowserFile? _selectedFile;
+    private ManagedFileDto? _archiveTarget;
+    private Guid? _versionFileId;
+    private string _category = "General";
+    private string? _search, _filterCategory, _error;
+    private bool _loading = true, _busy, _isAdmin;
+    private string _userId = "", _userName = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthProvider.GetAuthenticationStateAsync()).User;
+        _userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+        _userName = user.FindFirst("FullName")?.Value ?? user.Identity?.Name ?? "User";
+        _isAdmin = user.IsInRole(AppRoles.SuperAdmin);
+        await LoadAsync();
+    }
+
+    private void SelectFile(InputFileChangeEventArgs e) { _selectedFile = e.File; _error = null; }
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try { _files = await FileService.ListAsync(_userId, _isAdmin, _search, _filterCategory); }
+        catch { ToastSvc.ShowError("تعذر تحميل قائمة الملفات."); }
+        finally { _loading = false; }
+    }
+
+    private async Task UploadAsync()
+    {
+        if (_selectedFile is null) return;
+        _busy = true; _error = null;
+        try
+        {
+            await using var stream = _selectedFile.OpenReadStream(20 * 1024 * 1024);
+            await FileService.CreateAsync(stream, _selectedFile.Name, _category, _userId, _userName);
+            _selectedFile = null; ToastSvc.ShowSuccess("تم رفع الملف وحفظ بياناته في سجل الملفات."); await LoadAsync();
+        }
+        catch (Exception ex) { _error = ex is UnauthorizedAccessException ? "لا تملك صلاحية رفع هذا الملف." : "تعذر رفع الملف. تحقق من نوعه وحجمه وحاول مرة أخرى."; }
+        finally { _busy = false; }
+    }
+
+    private async Task AddVersionAsync(ManagedFileDto file, InputFileChangeEventArgs e)
+    {
+        try { await using var stream = e.File.OpenReadStream(20 * 1024 * 1024); await FileService.AddVersionAsync(file.ManagedFileId, stream, e.File.Name, _userId, _isAdmin); ToastSvc.ShowSuccess("تم حفظ إصدار جديد مع الاحتفاظ بالإصدارات السابقة."); await LoadAsync(); }
+        catch { ToastSvc.ShowError("تعذر إضافة إصدار جديد. تحقق من نوع الملف وحجمه."); }
+    }
+
+    private async Task ToggleVersionsAsync(Guid id)
+    {
+        if (_versionFileId == id) { _versionFileId = null; _versions.Clear(); return; }
+        try { _versions = await FileService.GetVersionsAsync(id, _userId, _isAdmin); _versionFileId = id; }
+        catch { ToastSvc.ShowError("تعذر تحميل سجل الإصدارات."); }
+    }
+
+    private async Task ArchiveAsync()
+    {
+        if (_archiveTarget is null) return;
+        try { await FileService.SoftDeleteAsync(_archiveTarget.ManagedFileId, _userId, _isAdmin); ToastSvc.ShowSuccess("تمت أرشفة الملف وحفظ نسخه."); }
+        catch { ToastSvc.ShowError("تعذر أرشفة الملف."); }
+        finally { _archiveTarget = null; await LoadAsync(); }
+    }
+
+    private static string FormatBytes(long size) => size < 1024 * 1024 ? $"{size / 1024d:N0} ك.ب" : $"{size / (1024d * 1024d):N1} م.ب";
+    private static string CategoryLabel(string category) => category switch { "Finance" => "مالي", "Academic" => "أكاديمي", "Student" => "طلاب", _ => "عام" };
+}

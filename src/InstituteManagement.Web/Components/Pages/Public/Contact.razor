@@ -1,0 +1,64 @@
+@page "/contact"
+@layout PublicLayout
+@inject PublicSiteService Site
+
+<PageTitle>تواصل معنا | المعهد العالي التكنولوجي ببني سويف</PageTitle>
+<section class="public-page-hero"><div class="public-container"><div><h1>تواصل معنا</h1><p>أرسل استفسارك إلى فريق المعهد عبر النموذج.</p></div><i class="bi bi-chat-dots fs-1 opacity-50"></i></div></section>
+<section class="public-page-body"><div class="public-container public-contact-grid">
+    <aside class="public-card"><h2 class="h4 fw-bold mb-3">بيانات التواصل</h2><p class="public-copy">تعرض هذه الصفحة بيانات التواصل التي تعتمدها إدارة المعهد.</p><div class="public-contact-list mt-4">
+        <div class="public-contact-item"><i class="bi bi-geo-alt"></i><span>@Value("PublicSite.ContactAddress", "لم تُضف بيانات العنوان بعد.")</span></div>
+        <div class="public-contact-item"><i class="bi bi-telephone"></i><span>@Value("PublicSite.ContactPhone", "لم يُضف رقم الهاتف بعد.")</span></div>
+        <div class="public-contact-item"><i class="bi bi-envelope"></i><span>@Value("PublicSite.ContactEmail", "لم يُضف البريد الإلكتروني بعد.")</span></div>
+        <div class="public-contact-item"><i class="bi bi-clock"></i><span>@Value("PublicSite.ContactHours", "لم تُضف مواعيد العمل بعد.")</span></div>
+    </div></aside>
+    <section class="public-card"><h2 class="h4 fw-bold mb-1">أرسل رسالة</h2><p class="text-muted mb-4">ستصل الرسالة إلى صندوق استفسارات الموقع، ويتابعها المسؤول المخول.</p>
+        @if (_sent) { <div class="alert alert-success" role="status">تم إرسال رسالتك بنجاح. شكراً لتواصلك مع المعهد.</div> }
+        @if (!string.IsNullOrWhiteSpace(_error)) { <div class="alert alert-danger" role="alert">@_error</div> }
+        <EditForm Model="_model" OnValidSubmit="SubmitAsync" class="public-form">
+            <DataAnnotationsValidator />
+            <div class="mb-3"><label for="contact-name">الاسم</label><InputText id="contact-name" class="form-control" @bind-Value="_model.Name" autocomplete="name"/><ValidationMessage For="() => _model.Name" /></div>
+            <div class="mb-3"><label for="contact-email">البريد الإلكتروني</label><InputText id="contact-email" type="email" class="form-control" @bind-Value="_model.Email" autocomplete="email"/><ValidationMessage For="() => _model.Email" /></div>
+            <div class="mb-3"><label for="contact-subject">الموضوع</label><InputText id="contact-subject" class="form-control" @bind-Value="_model.Subject"/><ValidationMessage For="() => _model.Subject" /></div>
+            <div class="mb-3"><label for="contact-message">الرسالة</label><InputTextArea id="contact-message" class="form-control" @bind-Value="_model.Message"/><ValidationMessage For="() => _model.Message" /></div>
+            <button class="public-btn" style="background:var(--public-blue);color:#fff" type="submit" disabled="@_busy">@(_busy ? "جارٍ الإرسال…" : "إرسال الرسالة") <i class="bi bi-send"></i></button>
+        </EditForm>
+    </section>
+</div></section>
+@code {
+    private Dictionary<string, string> _content = new();
+    private ContactForm _model = new();
+    private bool _sent;
+    private bool _busy;
+    private string? _error;
+    private string Value(string key, string fallback) => _content.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : fallback;
+    protected override async Task OnInitializedAsync() { try { _content = await Site.GetContentAsync(); } catch { } }
+
+    private async Task SubmitAsync()
+    {
+        _busy = true; _error = null; _sent = false;
+        try
+        {
+            await Site.SaveContactMessageAsync(_model.Name, _model.Email, _model.Subject, _model.Message);
+            _model = new(); _sent = true;
+        }
+        catch { _error = "تعذر إرسال الرسالة الآن. حاول مرة أخرى لاحقاً."; }
+        finally { _busy = false; }
+    }
+
+    private sealed class ContactForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "الاسم مطلوب.")]
+        [System.ComponentModel.DataAnnotations.StringLength(120, MinimumLength = 2, ErrorMessage = "الاسم يجب أن يكون بين حرفين و120 حرفاً.")]
+        public string Name { get; set; } = string.Empty;
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "البريد الإلكتروني مطلوب.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "أدخل بريداً إلكترونياً صحيحاً.")]
+        [System.ComponentModel.DataAnnotations.StringLength(254)]
+        public string Email { get; set; } = string.Empty;
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "الموضوع مطلوب.")]
+        [System.ComponentModel.DataAnnotations.StringLength(180, MinimumLength = 3, ErrorMessage = "الموضوع يجب أن يكون بين 3 و180 حرفاً.")]
+        public string Subject { get; set; } = string.Empty;
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "الرسالة مطلوبة.")]
+        [System.ComponentModel.DataAnnotations.StringLength(4000, MinimumLength = 10, ErrorMessage = "الرسالة يجب أن تكون بين 10 و4000 حرف.")]
+        public string Message { get; set; } = string.Empty;
+    }
+}
